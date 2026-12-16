@@ -1,0 +1,79 @@
+# kdt6-WeAct infra .gitignore = 공통 + infra 전용 (원본: parts/)
+
+############################################
+# 공통 (모든 저장소)
+############################################
+
+### 비밀값 · 자격 증명 ###
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*accessKeys*.csv
+*credentials*.csv
+credentials
+.aws/
+secrets/
+
+### Kubernetes ###
+kubeconfig
+*.kubeconfig
+.kube/
+
+### 로그 · 임시 ###
+*.log
+logs/
+*.tmp
+*.bak
+*.swp
+
+### IDE ###
+.idea/*
+!.idea/codeStyles/
+!.idea/runConfigurations/
+*.iml
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+.history/
+
+### OS ###
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+############################################
+# infra (Terraform · Helm)
+############################################
+
+### Terraform ###
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraform.rc
+terraform.rc
+# 비밀값이 든 변수 파일만 무시. 공유용 값은 terraform.tfvars 또는 *.tfvars.example 로 커밋
+secret.tfvars
+*.secret.tfvars
+*.auto.tfvars
+# .terraform.lock.hcl 은 커밋한다
+
+### Helm ###
+charts/**/charts/
+charts/**/tmpcharts/
+*.tgz
+rendered/
