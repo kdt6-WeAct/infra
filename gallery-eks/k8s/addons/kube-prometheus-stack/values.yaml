@@ -1,0 +1,84 @@
+# kube-prometheus-stack Helm values — chart prometheus-community/kube-prometheus-stack 94.7.1 (Prometheus Operator v0.95.2)
+
+# EKS 관리형 컨트롤 플레인 · Auto Mode 노드 구성 요소는 수집 대상에서 제외한다
+# (컨트롤 플레인은 노출되지 않고, CoreDNS · kube-proxy는 노드의 127.0.0.1에서만 메트릭을 제공한다)
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+coreDns:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    # 실습용: 1일 보관, 디스크 없이 emptyDir
+    retention: 1d
+    retentionSize: 4GB
+
+    # 릴리스 레이블이 없는 ServiceMonitor · PodMonitor · PrometheusRule도 선택한다
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    scrapeConfigSelectorNilUsesHelmValues: false
+
+    resources:
+      requests:
+        cpu: 200m
+        memory: 1Gi
+      limits:
+        memory: 2Gi
+
+alertmanager:
+  enabled: true
+  alertmanagerSpec:
+    retention: 24h
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+
+grafana:
+  # 관리자 계정 Secret은 Git에 두지 않는다. 동기화 전에 kubectl로 생성한다 (notes.md 참고)
+  # chart가 생성하는 Secret은 렌더링마다 비밀번호가 변경되어 Argo CD에서 OutOfSync가 반복된다
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+prometheusOperator:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
