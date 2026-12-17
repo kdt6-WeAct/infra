@@ -41,13 +41,22 @@ management:
     web:
       base-path: /actuator
       exposure:
-        include: health
+        # Prometheus 엔드포인트(/actuator/prometheus)를 추가로 노출한다
+        include: health,prometheus
   endpoint:
     health:
       # liveness · readiness 그룹(/actuator/health/liveness · /readiness)을 노출한다
       probes:
         enabled: true
       show-details: never
+  metrics:
+    tags:
+      # 모든 메트릭에 application 레이블을 붙인다
+      application: "${spring.application.name}"
+    distribution:
+      # HTTP 요청 지연 시간의 히스토그램 버킷을 생성한다
+      percentiles-histogram:
+        http.server.requests: true
 
 mybatis:
   config-location: classpath:mybatis/configuration.xml
