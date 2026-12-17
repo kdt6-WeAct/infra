@@ -22,7 +22,7 @@ spec:
           - $values/k8s/addons/metrics-server/values.yaml
 
     # values: 이 저장소
-    - repoURL: https://github.com/kickscar-devops/gallery-eks.git
+    - repoURL: https://github.com/leeyeeun0501/gallery-eks.git
       targetRevision: main
       ref: values
 
