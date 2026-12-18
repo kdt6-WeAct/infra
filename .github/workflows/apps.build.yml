@@ -2,12 +2,12 @@ name: apps build
 
 on:
   pull_request:
-    branches: [main]
+    branches: [infra/worker1]
     types: [opened, synchronize, reopened]
-    paths: ["apps/**", ".github/workflows/apps.build.yml"]
+    paths: ["gallery-eks/apps/**", ".github/workflows/apps.build.yml"]
   push:
     branches: [main]
-    paths: ["apps/**", ".github/workflows/apps.build.yml"]
+    paths: ["gallery-eks/apps/**", ".github/workflows/apps.build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,7 @@ jobs:
     # PR에서는 빌드만 검증하고, main에 병합되면 빌드한 이미지를 ECR에 push한다
     env:
       PUSH: ${{ github.event_name != 'pull_request' }}
-      APP_DIR: apps/${{ matrix.apps }}
+      APP_DIR: gallery-eks/apps/${{ matrix.apps }}
       # infra/shared 의 저장소 이름 {namespace}-ecr-{앱}
       ECR_REPOSITORY: tf-core-gallery-eks-ecr-${{ matrix.apps }}
 
