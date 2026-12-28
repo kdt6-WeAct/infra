@@ -1,0 +1,6 @@
+# 팀 계정에서 Public Hosted Zone을 준비한 뒤 실제 ID를 입력한다.
+# 설정 완료 후 dns.auto.tfvars라는 이름으로 사용한다.
+dns = {
+  domain_name    = "we-act.cloud"
+  hosted_zone_id = "REPLACE_WITH_TEAM_PUBLIC_HOSTED_ZONE_ID"
+}

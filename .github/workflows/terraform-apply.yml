@@ -84,3 +84,7 @@ jobs:
             grep -A 20 -E '^(Error|│ Error)' apply.log || tail -n 40 apply.log
             exit $code
           fi
+
+        - name: Show Route 53 name servers
+        if: ${{ matrix.dir == 'infra/aws/shared' }}
+        run: terraform output -json route53_zone
