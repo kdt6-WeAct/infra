@@ -20,3 +20,6 @@ env:
 
 ingress:
   enabled: true
+  host: we-act.cloud
+  # 팀 계정에서 발급한 ACM 인증서 ARN을 나중에 입력한다.
+  certificateArn: ""
