@@ -1,6 +1,5 @@
 #================================================
-# k8s/argocd/was.disabled.yaml
-# 이미지가 준비되면 파일 이름을 was.yaml 로 바꾼다 (.disabled.yaml 은 root 가 무시한다)
+# k8s/argocd/was.yaml
 # 차트: k8s/charts/app · 값: k8s/apps/was/values.yaml
 #================================================
 
