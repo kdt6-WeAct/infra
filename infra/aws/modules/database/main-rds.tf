@@ -82,7 +82,7 @@ resource "aws_db_instance" "this" {
   copy_tags_to_snapshot   = true
 
   iam_database_authentication_enabled = true
-  performance_insights_enabled        = true
+  performance_insights_enabled        = false
   enabled_cloudwatch_logs_exports     = local.rds.cloudwatch_logs_exports
   auto_minor_version_upgrade          = true
 
