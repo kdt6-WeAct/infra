@@ -82,7 +82,7 @@ locals {
   #
   rds = {
     engine_version          = "8.4"
-    instance_class          = "db.m7g.large"
+    instance_class          = "db.t4g.small"
     allocated_storage       = 20
     max_allocated_storage   = 100
     multi_az                = true
