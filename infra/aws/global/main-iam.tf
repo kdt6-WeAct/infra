@@ -18,7 +18,7 @@ resource "aws_iam_role" "this" {
         Federated = aws_iam_openid_connect_provider.this.arn
       }
 
-      # 와일드카드 없이 정확히 일치할 때만 허용
+      # 와일드카드 없이 목록 중 하나와 정확히 일치할 때만 허용
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = each.value.aud
