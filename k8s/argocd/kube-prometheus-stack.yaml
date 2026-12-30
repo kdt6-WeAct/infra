@@ -54,6 +54,9 @@ spec:
 
         alertmanager:
           alertmanagerSpec:
+            # Slack Webhook 주소 (k8s/monitoring/slack-secret.yaml 이 만든다)
+            secrets:
+              - alertmanager-slack
             storage:
               volumeClaimTemplate:
                 spec:
@@ -62,7 +65,35 @@ spec:
                   resources:
                     requests:
                       storage: 5Gi
-          # TODO(AIOps): Slack / Lambda 수신자를 config.receivers 에 추가한다
+          # 알림을 어디로 보낼지. critical · warning 만 Slack 으로 보낸다
+          # TODO(AIOps): Lambda 수신자를 receivers 에 추가한다
+          config:
+            route:
+              receiver: "null"
+              group_by: ["namespace", "alertname"]
+              group_wait: 30s
+              group_interval: 5m
+              repeat_interval: 4h
+              routes:
+                # 항상 울리는 점검용 알림은 보내지 않는다
+                - receiver: "null"
+                  matchers:
+                    - alertname =~ "Watchdog|InfoInhibitor"
+                - receiver: slack
+                  matchers:
+                    - severity =~ "critical|warning"
+            receivers:
+              - name: "null"
+              - name: slack
+                slack_configs:
+                  - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/url
+                    send_resolved: true
+                    color: '{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}'
+                    title: '{{ if eq .Status "firing" }}[장애] {{ else }}[복구] {{ end }}{{ .CommonLabels.alertname }}'
+                    text: |-
+                      {{ range .Alerts }}*{{ .Annotations.summary }}*
+                      {{ .Annotations.description }}
+                      {{ end }}
 
         grafana:
           # 관리자 비밀번호는 차트가 만든 Secret(kube-prometheus-stack-grafana)에 있다
