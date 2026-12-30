@@ -22,6 +22,11 @@ spec:
     targetRevision: 96.9.1
     helm:
       valuesObject:
+                # Auto Mode 가 노드를 자동으로 늘리므로 항상 울리는 알림은 끈다
+        defaultRules:
+          disabled:
+            KubeCPUOvercommit: true
+            KubeMemoryOvercommit: true
         # EKS 컨트롤 플레인은 AWS 가 관리하므로 수집할 수 없다
         kubeControllerManager:
           enabled: false
