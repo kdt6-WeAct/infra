@@ -1,7 +1,7 @@
 # AWS 인프라 설계 (초안)
 
 > 작성일: 2026-12-19 · 수정: 2026-12-21 · 상태: Terraform · 쿠버네티스 애드온 코드 작성 완료, **apply 전** (fmt · validate · 차트 렌더링 통과)
-> 저장소: `kdt6-WeAct/new-infra` (이후 `infra` 로 이름 변경 예정)
+> 저장소: `kdt6-WeAct/infra`
 
 ---
 
@@ -60,7 +60,7 @@
 ![Terraform 루트와 적용 순서](images/terraform-roots.svg)
 
 ```
-new-infra/
+infra/
 ├── .github/
 │   ├── workflows/terraform-dev.yml    # feat → dev PR: fmt · validate · trivy
 │   ├── workflows/terraform-main.yml   # dev → main PR: 바뀐 루트 plan (gha-plan)
