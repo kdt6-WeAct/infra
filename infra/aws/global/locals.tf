@@ -25,6 +25,15 @@ locals {
     "repo:${local.github.owner}@${local.github.owner_id}/${repo}@${local.github.repo_id}"
   ]
 
+  # 앱 레포. main 에 병합될 때만 이미지를 올릴 수 있다
+  workload_sub = "repo:${local.github.owner}@${local.github.owner_id}/workload@1489315922:ref:refs/heads/main"
+
+  # shared 가 만드는 ECR 저장소 ({namespace}-ecr-{이름})
+  ecr_repository_arns = [
+    for app in ["web", "was"] :
+    "arn:aws:ecr:${local.region}:${data.aws_caller_identity.current.account_id}:repository/${local.namespace}-ecr-${app}"
+  ]
+
   # 같은 URL의 OIDC provider는 계정에 하나만 만들 수 있다
   iamoidcp = {
     name = "github-actions"
@@ -34,7 +43,7 @@ locals {
     thumbprint_list = ["ffffffffffffffffffffffffffffffffffffffff"]
   }
 
-  # 역할 2개: 누가 받을 수 있나(sub) + 무엇을 할 수 있나(policy)
+  # 역할 3개: 누가 받을 수 있나(sub) + 무엇을 할 수 있나(policy)
   iamrole = {
     # dev → main PR 의 plan: PR에서 받을 수 있지만 읽기만 가능
     gha-plan = {
@@ -48,6 +57,13 @@ locals {
       aud        = "sts.amazonaws.com"
       sub        = [for prefix in local.sub_prefixes : "${prefix}:ref:refs/heads/main"]
       policy_arn = data.aws_iam_policy.admin_access.arn
+    }
+
+    # workload main 병합 후 이미지 푸시: 관리형 정책 대신 main-iam.tf 의 ecr_push 정책만 붙인다
+    gha-ecr-push = {
+      aud        = "sts.amazonaws.com"
+      sub        = [local.workload_sub]
+      policy_arn = null
     }
   }
 }
