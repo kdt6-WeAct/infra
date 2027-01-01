@@ -29,6 +29,7 @@ variable "rds" {
     multi_az                = bool
     db_name                 = string
     username                = string
+    app_username            = string
     backup_retention_period = number
     deletion_protection     = bool
     skip_final_snapshot     = bool

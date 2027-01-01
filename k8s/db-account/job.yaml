@@ -1,0 +1,67 @@
+#================================================
+# k8s/db-account/job.yaml
+# 앱 전용 DB 계정을 만들고 petclinic DB 의 조회 · 추가 · 수정 · 삭제 권한만 준다
+#   테이블과 데이터는 건드리지 않는다
+#================================================
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-account
+  annotations:
+    # ExternalSecret 이 준비된 다음에 실행하고, 다시 실행할 때 이전 Job 을 지운다
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: db-account
+        app.kubernetes.io/part-of: kdt6-weact
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mysql
+          image: public.ecr.aws/docker/library/mysql:8.4.13
+          env:
+            # k8s/apps/was/values.yaml 의 db.host 와 같은 값
+            - name: DB_HOST
+              value: kdt6-weact-rds-main.czggac6usrra.ap-northeast-2.rds.amazonaws.com
+          envFrom:
+            - secretRef:
+                name: db-account
+          command: ["/bin/bash", "-euo", "pipefail", "-c"]
+          args:
+            - |
+              run() { mysql --host="$DB_HOST" --user="$1" --ssl-mode=REQUIRED --connect-timeout=10; }
+
+              # VPC(10.0.0.0/16) 안에서만 접속할 수 있다. 이미 있으면 비밀번호만 맞춘다
+              MYSQL_PWD="$ADMIN_PASSWORD" run "$ADMIN_USER" <<SQL
+              CREATE USER IF NOT EXISTS '$APP_USER'@'10.0.%' IDENTIFIED BY '$APP_PASSWORD';
+              ALTER USER '$APP_USER'@'10.0.%' IDENTIFIED BY '$APP_PASSWORD';
+              GRANT SELECT, INSERT, UPDATE, DELETE ON petclinic.* TO '$APP_USER'@'10.0.%';
+              SQL
+
+              # 새 계정으로 직접 접속해 확인한다
+              MYSQL_PWD="$APP_PASSWORD" run "$APP_USER" <<< "SHOW GRANTS;"
+              echo "OK: $APP_USER"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
