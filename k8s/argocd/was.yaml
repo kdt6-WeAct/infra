@@ -1,6 +1,7 @@
 #================================================
 # k8s/argocd/was.yaml
 # 차트: k8s/charts/app · 값: k8s/apps/was/values.yaml
+# 이미지 태그: workload 레포 deploy 브랜치의 was.yaml (GitHub Actions 가 고친다)
 #================================================
 
 apiVersion: argoproj.io/v1alpha1
@@ -23,9 +24,13 @@ spec:
         releaseName: was
         valueFiles:
           - $values/k8s/apps/was/values.yaml
+          - $tags/was.yaml
     - repoURL: https://github.com/kdt6-WeAct/infra.git
       targetRevision: main
       ref: values
+    - repoURL: https://github.com/kdt6-WeAct/workload.git
+      targetRevision: deploy
+      ref: tags
   destination:
     server: https://kubernetes.default.svc
     namespace: weact

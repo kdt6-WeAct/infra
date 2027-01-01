@@ -4,9 +4,9 @@
 #================================================
 
 image:
-  # TODO: ECR 주소 <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/kdt6-weact-ecr-<앱>
+  # ECR 주소 <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/kdt6-weact-ecr-<앱>
   repository: ""
-  # ECR 이 불변 태그(IMMUTABLE)라 latest 를 쓰지 않는다. CI 가 커밋 SHA 로 바꾼다
+  # ECR 이 불변 태그(IMMUTABLE)라 latest 를 쓰지 않는다. workload 레포의 CI 가 날짜-커밋으로 정한다
   tag: ""
   pullPolicy: IfNotPresent
 
@@ -20,6 +20,12 @@ healthCheck:
 
 # HPA 를 켜면 이 값은 처음 배포 때만 쓴다
 replicas: 2
+
+# 파드가 꺼질 때: 먼저 preStopSeconds 동안 기다려 ALB · Service 대상에서 빠진 뒤 앱을 끈다
+# terminationGracePeriodSeconds 는 그 대기 시간까지 포함한 전체 제한 시간
+shutdown:
+  preStopSeconds: 15
+  terminationGracePeriodSeconds: 60
 
 resources:
   requests:
