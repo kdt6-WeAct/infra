@@ -25,14 +25,26 @@ spec:
       # Service 이름으로 만든 환경 변수(WEB_PORT=tcp://...)가 앱의 WEB_PORT · WAS_PORT 를 덮지 않게 한다
       enableServiceLinks: false
       terminationGracePeriodSeconds: {{ .Values.shutdown.terminationGracePeriodSeconds }}
-      # 파드를 AZ 2개에 고르게 나눈다 (AZ 하나가 죽어도 남는다)
+      # 노드 · AZ 하나가 죽어도 파드가 남게 나눈다
+      #   노드: 반드시 나눈다. 노드가 모자라면 Auto Mode 가 새로 만든다 (minDomains: 노드 2개 이상)
+      #   AZ  : 가능하면 나눈다. 필수로 하면 AZ 하나가 죽었을 때 남은 AZ 에 새 파드를 띄우지 못한다
+      #   matchLabelKeys: 롤링 업데이트 중에 옛 버전 파드는 빼고 센다
       topologySpreadConstraints:
+        - maxSkew: 1
+          minDomains: 2
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              {{- include "app.selector" . | nindent 14 }}
+          matchLabelKeys: [pod-template-hash]
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels:
               {{- include "app.selector" . | nindent 14 }}
+          matchLabelKeys: [pod-template-hash]
       securityContext:
         runAsNonRoot: true
         seccompProfile:

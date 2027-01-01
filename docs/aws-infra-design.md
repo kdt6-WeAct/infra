@@ -180,7 +180,7 @@ web · was 가 같은 차트를 쓰고, 다른 값만 `k8s/apps/<앱>/values.yam
 
 | 템플릿 | 내용 | 켜는 값 |
 |---|---|---|
-| Deployment | AZ 고르게 분산, 비 root 실행, readiness · liveness 확인 | 항상 |
+| Deployment | 서로 다른 노드에 필수 분산 · AZ 는 가능하면 분산, 비 root 실행, readiness · liveness 확인 | 항상 |
 | Service | ClusterIP 80 → 컨테이너 포트 | 항상 |
 | Ingress | ALB (파드 IP 대상, 헬스 체크 경로 공유) | `ingress.enabled` (web 만) |
 | HPA | CPU 70% 기준 2~10개 | `autoscaling.enabled` |
