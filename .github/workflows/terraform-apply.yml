@@ -1,6 +1,8 @@
 #================================================
 # .github/workflows/terraform-apply.yml
-# main 병합 후: 바뀐 실행 폴더를 하나씩 apply 한다 (쓰기 역할, main 전용)
+# main 병합 후: 팀장이 승인하면 바뀐 실행 폴더를 하나씩 apply 한다 (쓰기 역할, main 전용)
+#   승인할 사람: 저장소 설정의 Environments → aws-apply
+#   승인을 기다리는 실행이 있으면 먼저 승인하거나 거절한 뒤 다음 PR 을 병합한다 (대기열에는 최신 실행 하나만 남는다)
 #   필요한 시크릿: AWS_APPLY_ROLE_ARN, TF_STATE_BUCKET
 #================================================
 
@@ -38,9 +40,22 @@ jobs:
       - id: roots
         run: bash .github/scripts/changed-roots.sh "${{ github.event.before }}" "${{ github.sha }}" >> "$GITHUB_OUTPUT"
 
-  apply:
+  # 승인 전에는 apply 를 시작하지 않는다. plan 은 병합한 PR 의 댓글에서 확인한다
+  # apply job 에 environment 를 걸면 OIDC sub 가 바뀌어 AWS 역할을 받지 못하므로 job 을 나눈다
+  approve:
     needs: changes
     if: needs.changes.outputs.dirs != '[]'
+    runs-on: ubuntu-latest
+    permissions: {}
+    environment:
+      name: aws-apply
+    steps:
+      - env:
+          DIRS: ${{ needs.changes.outputs.dirs }}
+        run: echo "승인됨. apply 대상 $DIRS"
+
+  apply:
+    needs: [changes, approve]
     runs-on: ubuntu-latest
     permissions:
       contents: read
