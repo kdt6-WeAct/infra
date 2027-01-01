@@ -49,7 +49,7 @@
 | ③ | ALB → web 파드 | 파드 IP 로 직접 전달 (`target-type: ip`). 헬스 체크를 통과한 파드만 받는다 |
 | ④ | web → Service `was` | 클러스터 내부 주소 `http://was.weact.svc.cluster.local`, CoreDNS 가 이름 풀이 |
 | ⑤ | Service → was 파드 | 여러 파드로 분산. 파드 수는 HPA 가 CPU 70% 기준으로 2~10개 조절 |
-| ⑥ | was → RDS 주 | 3306, 보안 그룹은 EKS 클러스터 SG 만 허용. 접속 정보는 External Secrets 가 만든 Secret `was-db` 의 환경 변수 |
+| ⑥ | was → RDS 주 | 3306, 보안 그룹은 EKS 클러스터 SG 만 허용. 접속 정보는 앱 전용 계정(`petclinic_app`)이고, External Secrets 가 만든 Secret `was-db-<해시>` 의 환경 변수 |
 
 요청 밖의 흐름(점선): Argo CD 가 GitHub 의 `k8s/` 를 읽어 배포, Prometheus 가 web · was 지표 수집, 노드가 ECR 에서 이미지를 받는다.
 
@@ -114,7 +114,7 @@ Terraform 폴더마다 같은 이름의 파일이 반복된다.
 |---|---|---|
 | 모드 | **Auto Mode** (`general-purpose`, `system` 노드 풀) | 노드 생성 · 확장 · 축소, ALB, EBS, VPC CNI 를 EKS 가 관리 → 별도 LB Controller · Cluster Autoscaler 불필요. 성능 테스트 때 파드가 늘면 노드도 자동으로 늘어남 |
 | 엔드포인트 | 공개 + 사설 | CI(GitHub 호스트 러너)가 bootstrap-argocd 에서 접속해야 함 |
-| Secret 암호화 | 고객 관리형 KMS 키 (1년마다 자동 교체, 삭제 유예 7일) | etcd 의 쿠버네티스 Secret(예: `was-db` DB 비밀번호) 보호. EKS 기본 암호화(AWS 소유 키)보다 키 정책으로 접근 통제 · CloudTrail 감사 가능 · trivy 경고 해소. 한 번 켜면 끌 수 없고, 정리 시 클러스터를 먼저 지운 뒤 키를 지운다 |
+| Secret 암호화 | 고객 관리형 KMS 키 (1년마다 자동 교체, 삭제 유예 7일) | etcd 의 쿠버네티스 Secret(예: `was-db-<해시>` DB 비밀번호) 보호. EKS 기본 암호화(AWS 소유 키)보다 키 정책으로 접근 통제 · CloudTrail 감사 가능 · trivy 경고 해소. 한 번 켜면 끌 수 없고, 정리 시 클러스터를 먼저 지운 뒤 키를 지운다 |
 | 로그 | api, audit, authenticator → CloudWatch | 감사 · 장애 분석 |
 | 인증 | `API` 모드, 생성자 자동 관리자 끔 | 관리자는 코드(`locals.eks.access`)로만 지정 |
 | 접근 항목 | `gha-apply` → 클러스터 관리자 / `gha-plan` → `argocd` 네임스페이스 관리자 | plan 이 Helm 기록(Secret)을 읽어야 해서 argocd 네임스페이스만 허용 |
