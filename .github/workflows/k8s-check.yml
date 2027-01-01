@@ -87,7 +87,7 @@ jobs:
           kubeconform -strict -summary -ignore-missing-schemas \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            rendered k8s/argocd k8s/platform k8s/secret-store
+            rendered k8s/argocd k8s/platform k8s/secret-store k8s/db-account
 
   # 필수 체크는 이 job 하나만 건다 (k8s 변경이 없어 check 가 건너뛰어져도 통과)
   k8s-gate:

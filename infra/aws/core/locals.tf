@@ -88,6 +88,7 @@ locals {
     multi_az                = true
     db_name                 = "weact"
     username                = "admin"
+    app_username            = "petclinic_app"
     backup_retention_period = 7
 
     # 실습용: destroy 가 막히지 않게 한다 (운영이면 true / false 로 바꾼다)
