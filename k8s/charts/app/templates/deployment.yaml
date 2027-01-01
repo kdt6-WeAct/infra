@@ -60,7 +60,7 @@ spec:
           {{- if .Values.db.enabled }}
           envFrom:
             - secretRef:
-                name: {{ include "app.name" . }}-db
+                name: {{ include "app.dbSecret" . }}
           {{- end }}
           lifecycle:
             preStop:

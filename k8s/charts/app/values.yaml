@@ -44,7 +44,7 @@ db:
   host: ""
   port: 3306
   name: weact
-  # TODO: terraform output rds 의 master_user_secret_arn 끝의 이름 (rds!db-…)
+  # Secrets Manager 의 시크릿 이름 (terraform output rds 의 app_secret_arn)
   secretName: ""
   # 환경 변수 이름. 워크로드가 읽는 이름에 맞춘다
   envNames:
