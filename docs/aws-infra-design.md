@@ -21,16 +21,19 @@
 
 ![AWS 구성도 (draw.io)](images/aws-architecture-drawio.png)
 
-- 사용자 요청은 진입점(미정) → 각 AZ의 ALB → private 서브넷의 web · was 파드 → db 서브넷의 RDS 순서로 흐른다.
-- AZ 하나가 죽어도 다른 AZ의 NAT · 노드 · RDS(대기 → 주 전환)로 서비스가 이어진다.
-- 원본은 `images/aws-architecture.drawio` 다. draw.io 로 열어 고친 뒤 PNG 로 다시 내보낸다.
+- 사용자 요청은 ALB(Gateway API) → private 서브넷의 web · was 파드 → db 서브넷의 RDS 순서로 흐른다.
+- AZ 하나가 죽어도 다른 AZ의 노드 · RDS(대기 → 주 전환)로 서비스가 이어진다. NAT 는 리전형이라 두 AZ 가 함께 쓴다.
+- 점선으로 그린 Azure 연결은 예정이다. VPN Gateway 만 있고 터널은 아직 없다.
+- 원본은 `images/aws-architecture.drawio` 다 (1쪽 AWS 전체, 2쪽 EKS 내부와 배포 흐름). draw.io 로 열어 고친 뒤 PNG 로 다시 내보낸다.
+
+![EKS 내부와 배포 흐름 (draw.io)](images/eks-deploy-flow-drawio.png)
 
 ### 2.1 구성 요소
 
 | 구분 | 구성 요소 | 설명 |
 |---|---|---|
 | 진입 | IGW → ALB | Gateway 를 만들면 EKS Auto Mode 가 ALB 를 2개 AZ 에 생성 |
-| public | NAT Gateway + EIP × 2 | AZ 마다 하나, private 서브넷의 외부 통신용 |
+| VPC | NAT Gateway (리전형) 1개 | 두 AZ 가 함께 사용, private 서브넷의 외부 통신용 |
 | private | web · was | 사용자 요청 처리, HPA 로 파드 수 조절 |
 | private | Prometheus · Grafana · Alertmanager · metrics-server | 모니터링 · 알림 · 자동 확장 지표 |
 | private | Argo CD | GitHub 저장소 → 클러스터 동기화 |
