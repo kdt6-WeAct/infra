@@ -172,7 +172,7 @@ k8s/
 | Auto Mode 보완 | Auto Mode 는 StorageClass · IngressClass 를 기본으로 만들지 않아서 `platform` 에서 만든다 (EBS: `ebs.csi.eks.amazonaws.com`, ALB: `eks.amazonaws.com/alb`) |
 | 비밀 값 | External Secrets 가 Pod Identity 역할로 Secrets Manager 를 읽는다. 서비스 계정 이름 `external-secrets` 가 core 의 Pod Identity 연결과 같아야 한다 |
 | 모니터링 | 컨트롤 플레인(스케줄러 · etcd 등)은 AWS 관리라 수집을 끈다. 다른 네임스페이스의 ServiceMonitor 도 수집한다. 저장소는 gp3 (Prometheus 50Gi, 15일 보관) |
-| 접속 | Argo CD · Grafana 는 당분간 `kubectl port-forward` (진입점 결정 후 Ingress) |
+| 접속 | Argo CD 는 `kubectl port-forward`, Grafana 는 허용한 IP 만 열어 둔 전용 ALB (계정: Secrets Manager `kdt6-weact/grafana-admin`) |
 
 ### 4.1 워크로드 차트 (`k8s/charts/app`)
 
