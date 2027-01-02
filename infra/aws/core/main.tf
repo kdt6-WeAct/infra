@@ -9,6 +9,9 @@ module "network" {
   namespace      = local.namespace
   vpc_cidr_block = local.network.vpc_cidr_block
   zones          = local.network.zones
+
+  # Azure MySQL 복제용 VPN 게이트웨이
+  vpn_amazon_side_asn = local.vpn.amazon_side_asn
 }
 
 module "platform" {

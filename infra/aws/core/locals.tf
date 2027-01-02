@@ -95,4 +95,11 @@ locals {
     deletion_protection = false
     skip_final_snapshot = true
   }
+
+  #
+  # vpn: Azure MySQL 복제용. BGP 의 AS 구분용 번호
+  #
+  vpn = {
+    amazon_side_asn = 64512
+  }
 }

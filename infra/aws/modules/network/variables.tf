@@ -20,3 +20,8 @@ variable "zones" {
     db                = string
   }))
 }
+
+# VPN 게이트웨이의 BGP 번호. Azure 쪽 번호와 달라야 한다
+variable "vpn_amazon_side_asn" {
+  type = number
+}
