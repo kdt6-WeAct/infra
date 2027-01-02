@@ -2,7 +2,7 @@
 # k8s/argocd/kube-prometheus-stack.yaml
 # chart kube-prometheus-stack 96.9.1 (operator v0.96.0)
 # Prometheus · Alertmanager · Grafana · node-exporter · kube-state-metrics
-# 접속은 port-forward 로 한다 (진입점이 정해지면 Ingress 를 붙인다)
+# Grafana 는 전용 ALB 로 접속한다. 나머지는 port-forward 로 접속한다
 #================================================
 
 apiVersion: argoproj.io/v1alpha1
@@ -106,6 +106,16 @@ spec:
             enabled: true
             storageClassName: gp3
             size: 10Gi
+          # Grafana 전용 ALB 로 연다 (허용 IP: k8s/platform/ingressclass-grafana.yaml)
+          ingress:
+            enabled: true
+            ingressClassName: alb-grafana
+            annotations:
+              alb.ingress.kubernetes.io/target-type: ip
+              alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+              alb.ingress.kubernetes.io/healthcheck-path: /api/health
+            hosts: []
+            path: /
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
