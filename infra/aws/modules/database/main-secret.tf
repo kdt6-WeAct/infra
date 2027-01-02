@@ -34,3 +34,31 @@ resource "aws_secretsmanager_secret_version" "app" {
   })
   secret_string_wo_version = 1
 }
+
+#
+# 테스트 계정(desk · vet)의 비밀번호. was 가 시작할 때 이 값으로 없는 계정을 만든다 (SEED_PASSWORD)
+#
+ephemeral "random_password" "seed" {
+  length  = 20
+  special = false
+}
+
+resource "aws_secretsmanager_secret" "seed" {
+  name        = "${local.namespace}/was-seed"
+  description = "Password of the test accounts for was"
+
+  recovery_window_in_days = 0
+
+  tags = {
+    Name = "${local.namespace}/was-seed"
+  }
+}
+
+resource "aws_secretsmanager_secret_version" "seed" {
+  secret_id = aws_secretsmanager_secret.seed.id
+
+  secret_string_wo = jsonencode({
+    password = ephemeral.random_password.seed.result
+  })
+  secret_string_wo_version = 1
+}
