@@ -26,12 +26,15 @@ variable "eks_access" {
 }
 
 # 파드가 IAM 역할을 받는 연결 (EKS Pod Identity)
-#   키는 역할 이름 접미사. secret_arn_patterns 는 읽을 수 있는 Secrets Manager ARN 패턴
+#   키는 역할 이름 접미사
+#   secret_arn_patterns : 읽을 수 있는 Secrets Manager ARN 패턴
+#   cloudwatch_read     : true 면 CloudWatch 지표를 읽을 수 있다
 variable "pod_identity" {
   type = map(object({
     namespace           = string
     service_account     = string
-    secret_arn_patterns = list(string)
+    secret_arn_patterns = optional(list(string), [])
+    cloudwatch_read     = optional(bool, false)
   }))
   default = {}
 }
