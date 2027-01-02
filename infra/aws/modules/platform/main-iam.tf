@@ -58,7 +58,7 @@ resource "aws_iam_role" "pod" {
 }
 
 resource "aws_iam_role_policy" "pod" {
-  for_each = var.pod_identity
+  for_each = { for k, v in var.pod_identity : k => v if length(v.secret_arn_patterns) > 0 }
 
   name = "secrets-read"
   role = aws_iam_role.pod[each.key].id
@@ -73,6 +73,27 @@ resource "aws_iam_role_policy" "pod" {
         "secretsmanager:DescribeSecret",
       ]
       Resource = each.value.secret_arn_patterns
+    }]
+  })
+}
+
+# 지표 읽기만 허용한다. 이 두 동작은 리소스 단위로 제한할 수 없어 "*" 를 쓴다
+resource "aws_iam_role_policy" "pod_cloudwatch" {
+  for_each = { for k, v in var.pod_identity : k => v if v.cloudwatch_read }
+
+  name = "cloudwatch-read"
+  role = aws_iam_role.pod[each.key].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "cloudwatch:GetMetricData",
+        "cloudwatch:ListMetrics",
+      ]
+      Resource = "*"
     }]
   })
 }
