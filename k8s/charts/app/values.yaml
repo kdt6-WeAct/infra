@@ -74,14 +74,6 @@ db:
 service:
   port: 80
 
-ingress:
-  enabled: false
-  path: /
-  # HTTPS에서 사용할 앱 도메인
-  host: ""
-  # 인증서 ARN을 입력하면 HTTPS를 활성화한다.
-  certificateArn: ""
-
 # Gateway API 경로. 입구(Gateway)는 k8s/gateway/ 에 있다
 route:
   enabled: false

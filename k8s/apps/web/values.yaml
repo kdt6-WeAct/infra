@@ -1,6 +1,6 @@
 #================================================
 # k8s/apps/web/values.yaml
-# web: 사용자 화면. ALB 로 외부에 열린다 (Ingress → Gateway API 로 옮기는 중)
+# web: 사용자 화면. Gateway API(ALB)로 외부에 열린다
 #================================================
 
 image:
@@ -17,12 +17,6 @@ env:
   # was 는 클러스터 안 Service 이름으로 부른다
   WAS_URL: http://was.weact.svc.cluster.local
 
-ingress:
-  enabled: true
-  host: we-act.cloud
-  # 팀 계정에서 발급한 ACM 인증서 ARN을 나중에 입력한다.
-  certificateArn: ""
-
-# 새 입구. 확인이 끝나면 위의 ingress 를 끈다
+# 외부 공개. 포트 · 인증서는 k8s/gateway/gateway-public.yaml 에서 정한다
 route:
   enabled: true
