@@ -2,7 +2,7 @@
 # k8s/argocd/kube-prometheus-stack.yaml
 # chart kube-prometheus-stack 96.9.1 (operator v0.96.0)
 # Prometheus · Alertmanager · Grafana · node-exporter · kube-state-metrics
-# 접속은 port-forward 로 한다 (진입점이 정해지면 Ingress 를 붙인다)
+# Grafana 는 전용 ALB 로 접속한다. 나머지는 port-forward 로 접속한다
 #================================================
 
 apiVersion: argoproj.io/v1alpha1
@@ -22,6 +22,11 @@ spec:
     targetRevision: 96.9.1
     helm:
       valuesObject:
+                # Auto Mode 가 노드를 자동으로 늘리므로 항상 울리는 알림은 끈다
+        defaultRules:
+          disabled:
+            KubeCPUOvercommit: true
+            KubeMemoryOvercommit: true
         # EKS 컨트롤 플레인은 AWS 가 관리하므로 수집할 수 없다
         kubeControllerManager:
           enabled: false
@@ -54,6 +59,9 @@ spec:
 
         alertmanager:
           alertmanagerSpec:
+            # Slack Webhook 주소 (k8s/monitoring/slack-secret.yaml 이 만든다)
+            secrets:
+              - alertmanager-slack
             storage:
               volumeClaimTemplate:
                 spec:
@@ -62,14 +70,93 @@ spec:
                   resources:
                     requests:
                       storage: 5Gi
-          # TODO(AIOps): Slack / Lambda 수신자를 config.receivers 에 추가한다
+          # 알림을 어디로 보낼지. critical · warning 만 Slack 으로 보낸다
+          # TODO(AIOps): Lambda 수신자를 receivers 에 추가한다
+          config:
+            route:
+              receiver: "null"
+              group_by: ["namespace", "alertname"]
+              group_wait: 30s
+              group_interval: 5m
+              repeat_interval: 4h
+              routes:
+                # 항상 울리는 점검용 알림은 보내지 않는다
+                - receiver: "null"
+                  matchers:
+                    - alertname =~ "Watchdog|InfoInhibitor"
+                - receiver: slack
+                  matchers:
+                    - severity =~ "critical|warning"
+            receivers:
+              - name: "null"
+              - name: slack
+                slack_configs:
+                  - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/url
+                    send_resolved: true
+                    color: '{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}'
+                    title: '{{ if eq .Status "firing" }}[장애] {{ else }}[복구] {{ end }}{{ .CommonLabels.alertname }}'
+                    text: |-
+                      {{ range .Alerts }}*{{ .Annotations.summary }}*
+                      {{ .Annotations.description }}
+                      {{ end }}
 
         grafana:
-          # 관리자 비밀번호는 차트가 만든 Secret(kube-prometheus-stack-grafana)에 있다
+          # 관리자 계정은 Secrets Manager 의 kdt6-weact/grafana-admin 에 있다 (k8s/monitoring/grafana-secret.yaml)
+          # 차트에 맡기면 배포할 때마다 비밀번호가 새로 만들어져 파드가 다시 뜬다
+          admin:
+            existingSecret: grafana-admin
+          # 디스크(EBS)는 한 노드에만 붙는다. 기존 파드를 먼저 내려야 새 파드가 디스크를 쓸 수 있다
+          deploymentStrategy:
+            type: RollingUpdate
+            rollingUpdate:
+              maxSurge: 0
+              maxUnavailable: 1
+          # Grafana 는 첫 실행 때의 비밀번호를 디스크에 저장해 두므로, 시작할 때마다 Secret 값으로 맞춘다
+          extraInitContainers:
+            - name: reset-admin-password
+              image: docker.io/grafana/grafana:{{ .Chart.AppVersion }}-distroless
+              command: ["grafana"]
+              args:
+                - cli
+                - --homepath
+                - /usr/share/grafana
+                - admin
+                - reset-admin-password
+                - $(GF_SECURITY_ADMIN_PASSWORD)
+              env:
+                - name: GF_PATHS_DATA
+                  value: /var/lib/grafana
+                - name: GF_SECURITY_ADMIN_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: grafana-admin
+                      key: admin-password
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+                seccompProfile:
+                  type: RuntimeDefault
+              volumeMounts:
+                - name: storage
+                  mountPath: /var/lib/grafana
+                - name: tmp
+                  mountPath: /tmp
           persistence:
             enabled: true
             storageClassName: gp3
             size: 10Gi
+          # Grafana 전용 ALB 로 연다 (허용 IP: k8s/platform/ingressclass-grafana.yaml)
+          ingress:
+            enabled: true
+            ingressClassName: alb-grafana
+            annotations:
+              alb.ingress.kubernetes.io/target-type: ip
+              alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+              alb.ingress.kubernetes.io/healthcheck-path: /api/health
+            hosts: []
+            path: /
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

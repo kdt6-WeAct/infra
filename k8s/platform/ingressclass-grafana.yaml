@@ -1,0 +1,25 @@
+#================================================
+# k8s/platform/ingressclass-grafana.yaml
+# Grafana 전용 ALB 설정. web 입구와 나누고, 허용한 IP 만 들어오게 한다
+#================================================
+
+apiVersion: eks.amazonaws.com/v1
+kind: IngressClassParams
+metadata:
+  name: alb-grafana
+spec:
+  scheme: internet-facing
+  # 접속을 허용할 IP. 사람이 늘면 한 줄씩 추가한다 (/32 는 그 주소 하나만)
+  inboundCIDRs:
+    - 183.107.217.143/32
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: alb-grafana
+spec:
+  controller: eks.amazonaws.com/alb
+  parameters:
+    apiGroup: eks.amazonaws.com
+    kind: IngressClassParams
+    name: alb-grafana
