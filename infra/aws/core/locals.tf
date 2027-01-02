@@ -102,4 +102,16 @@ locals {
   vpn = {
     amazon_side_asn = 64512
   }
+
+  #
+  # alerting: CloudWatch 알람 → Slack
+  #
+  alerting = {
+    # 직접 만든 시크릿 (키: url). Alertmanager 도 같은 것을 쓴다
+    slack_secret_name = "${local.namespace}/alertmanager-slack"
+
+    # 5XX 를 감시할 ALB. TODO: 새 입구(Gateway)가 확정되면 넣는다
+    #   예) web = "app/<ALB 이름>/<ID>"
+    albs = {}
+  }
 }
