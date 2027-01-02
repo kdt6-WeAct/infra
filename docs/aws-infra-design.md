@@ -29,7 +29,7 @@
 
 | 구분 | 구성 요소 | 설명 |
 |---|---|---|
-| 진입 | IGW → ALB | Ingress 를 만들면 EKS Auto Mode 가 ALB 를 2개 AZ 에 생성 |
+| 진입 | IGW → ALB | Gateway 를 만들면 EKS Auto Mode 가 ALB 를 2개 AZ 에 생성 |
 | public | NAT Gateway + EIP × 2 | AZ 마다 하나, private 서브넷의 외부 통신용 |
 | private | web · was | 사용자 요청 처리, HPA 로 파드 수 조절 |
 | private | Prometheus · Grafana · Alertmanager · metrics-server | 모니터링 · 알림 · 자동 확장 지표 |
@@ -45,7 +45,7 @@
 | 단계 | 구간 | 지나가는 것 |
 |---|---|---|
 | ① | 사용자 → 진입점 | 진입점 미정. 지금은 ALB 기본 주소(`*.elb.amazonaws.com`)로 바로 접속, HTTP 만 |
-| ② | 진입점 → IGW → ALB | public 서브넷. ALB 는 web 의 Ingress 를 보고 Auto Mode 가 만든다 |
+| ② | 진입점 → IGW → ALB | public 서브넷. ALB 는 `k8s/gateway` 의 Gateway 를 보고 Auto Mode 가 만들고, web 의 HTTPRoute 대로 보낸다 |
 | ③ | ALB → web 파드 | 파드 IP 로 직접 전달 (`target-type: ip`). 헬스 체크를 통과한 파드만 받는다 |
 | ④ | web → Service `was` | 클러스터 내부 주소 `http://was.weact.svc.cluster.local`, CoreDNS 가 이름 풀이 |
 | ⑤ | Service → was 파드 | 여러 파드로 분산. 파드 수는 HPA 가 CPU 70% 기준으로 2~10개 조절 |
@@ -95,7 +95,7 @@ Terraform 폴더마다 같은 이름의 파일이 반복된다.
 - 루트(실행 폴더)는 **수명 주기**로 나눴다. core 를 지웠다 만들어도 ECR 이미지(shared)와 OIDC 역할(global)은 남는다.
 - state 키: `aws/<루트>/terraform.tfstate`, 버킷은 init 때 `-backend-config="bucket=..."`로 넘긴다 (계정 ID가 들어가서 코드에 안 둠).
 - 값 변경은 각 루트의 `locals.tf`에서만 한다 (tfvars 없음).
-- 참고 자료(gallery-eks) 대비 바꾼 점: 서브넷을 `for_each`로 일반화, db 계층 · NAT 2개 추가, RDS 모듈 추가, EKS Secret KMS 암호화 · 로그 · Pod Identity 추가, Gateway API 대신 Ingress 사용(`local-exec` 제거), 환경(dev/prod) 분리 제거.
+- 참고 자료(gallery-eks) 대비 바꾼 점: 서브넷을 `for_each`로 일반화, db 계층 · NAT 2개 추가, RDS 모듈 추가, EKS Secret KMS 암호화 · 로그 · Pod Identity 추가, Gateway API CRD 를 Argo CD 로 설치(`local-exec` 제거), 환경(dev/prod) 분리 제거.
 
 ### 3.2 루트별 리소스
 
@@ -148,7 +148,7 @@ Terraform 폴더마다 같은 이름의 파일이 반복된다.
 | `kube-system` | metrics-server × 2. CoreDNS · VPC CNI · EBS CSI · ALB 컨트롤러 · 노드는 Auto Mode 가 관리해서 설치하지 않는다 | wave -1 |
 | `external-secrets` | ESO 컨트롤러 · 웹훅 · cert 컨트롤러 | wave -1 |
 | `monitoring` | Prometheus · Alertmanager · Grafana · operator · node-exporter · kube-state-metrics | wave 0 |
-| `weact` | web · was (Deployment · Service · HPA · PDB, web 은 Ingress, was 는 ExternalSecret) | wave 1 (이미지 전까지 꺼 둠) |
+| `weact` | web · was (Deployment · Service · HPA · PDB, web 은 HTTPRoute, was 는 ExternalSecret) | wave 1 (이미지 전까지 꺼 둠) |
 
 ```
 k8s/
@@ -185,7 +185,7 @@ web · was 가 같은 차트를 쓰고, 다른 값만 `k8s/apps/<앱>/values.yam
 |---|---|---|
 | Deployment | 서로 다른 노드에 필수 분산 · AZ 는 가능하면 분산, 비 root 실행, startup · readiness · liveness 확인 | 항상 |
 | Service | ClusterIP 80 → 컨테이너 포트 | 항상 |
-| Ingress | ALB (파드 IP 대상, 헬스 체크 경로 공유) | `ingress.enabled` (web 만) |
+| HTTPRoute | ALB (파드 IP 대상, 헬스 체크 경로 공유) | `route.enabled` (web 만) |
 | HPA | CPU 70% 기준 2~10개 | `autoscaling.enabled` |
 | PDB | 최소 1개 유지 | `podDisruptionBudget.enabled` |
 | ExternalSecret | RDS 시크릿 → `<앱>-db` Secret → `DB_USERNAME` · `DB_PASSWORD` | `db.enabled` (was 만) |
@@ -240,7 +240,7 @@ trivy 에서 걸릴 가능성이 있는 항목과 대응:
 |---|---|---|
 | 진입점 (도메인 없음) | DR 파트 결정 대기 | CloudFront 오리진 장애 조치 vs Route 53 (등록 안 된 이름으로 `dig` 시연). CloudFront 면 `shared` 또는 별도 루트에 추가. 지금은 ALB 기본 주소 · HTTP 만 가능 |
 | 도메인 구매 | 미정 (진행관리자 확인 필요) | Route 53 에서 연 단위 유료 구매 (크레딧 적용 안 될 수 있음). 사면 ACM 인증서로 HTTPS, Route 53 장애 조치를 브라우저로 시연 가능 |
-| 클러스터 진입 방식 | 현재 Ingress (ALB) | Envoy Gateway(Gateway API)로 바꾸면 경로별 지연 · 5xx 지표가 Prometheus 에 쌓이고 가중치 카나리가 쉬워진다. 대신 클러스터 안 Envoy 파드를 직접 운영하고 부하 테스트 때 병목 후보가 된다. 바꾸면 Application 1개 · Gateway 리소스 · 차트에 HTTPRoute 추가 |
+| 클러스터 진입 방식 | Gateway API (Auto Mode 내장 ALB). Ingress API 가 동결되어 옮겼다 | 경로별 지연 · 재시도 · 요청 제한이 필요해지면 Envoy Gateway 를 검토한다. 대신 클러스터 안 Envoy 파드를 직접 운영해야 한다 |
 | DR 방식 | DR 파트 선정 중 | 웜 스탠바이면 RDS → Azure MySQL 복제 설정, CI 에서 ACR 동시 푸시 추가 |
 | 로컬 관리자 주체 | 사용자 입력 필요 | `core/locals.tf` TODO |
 | 운영 보호 설정 | 발표 전 결정 | RDS 삭제 보호 · 최종 스냅샷 |
