@@ -16,7 +16,7 @@ resource "aws_cloudwatch_metric_alarm" "rds" {
   statistic           = each.value.statistic
   comparison_operator = each.value.operator
   threshold           = each.value.threshold
-  period              = 300
+  period              = each.value.period
   evaluation_periods  = each.value.periods
   treat_missing_data  = each.value.missing
 
