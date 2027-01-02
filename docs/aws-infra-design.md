@@ -153,7 +153,9 @@ Terraform 폴더마다 같은 이름의 파일이 반복된다.
 ```
 k8s/
 ├── argocd/                  # root 가 바라보는 폴더 (Application 만 둔다)
+│   ├── gateway-api-crds.yaml      wave -3  Gateway API CRD (표준 v1.6.3 · AWS 확장 v3.5.0)
 │   ├── platform.yaml              wave -2  기본 StorageClass · IngressClass
+│   ├── gateway.yaml               wave -2  GatewayClass
 │   ├── metrics-server.yaml        wave -1  차트 3.14.0
 │   ├── external-secrets.yaml      wave -1  차트 3.0.0 (Pod Identity)
 │   ├── secret-store.yaml          wave  0  ClusterSecretStore
@@ -161,6 +163,7 @@ k8s/
 │   ├── web.disabled.yaml          wave  1  이미지 준비 전이라 꺼 둠
 │   └── was.disabled.yaml          wave  1
 ├── platform/                # storageclass.yaml (gp3, 기본) · ingressclass.yaml (alb, 기본)
+├── gateway/                 # gatewayclass.yaml (alb, Auto Mode 내장 Gateway API)
 ├── secret-store/            # cluster-secret-store.yaml (aws-secrets-manager)
 ├── charts/app/              # web · was 공용 Helm 차트
 └── apps/{web,was}/values.yaml  # 앱별 값 (TODO 만 채우면 됨)
