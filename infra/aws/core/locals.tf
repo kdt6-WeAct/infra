@@ -74,6 +74,13 @@ locals {
           "arn:aws:secretsmanager:${local.region}:${local.account_id}:secret:${local.namespace}/*",
         ]
       }
+
+      # Grafana: DB · ALB 지표를 CloudWatch 에서 읽어 한 화면에 보여 준다
+      grafana = {
+        namespace       = "monitoring"
+        service_account = "kube-prometheus-stack-grafana"
+        cloudwatch_read = true
+      }
     }
   }
 

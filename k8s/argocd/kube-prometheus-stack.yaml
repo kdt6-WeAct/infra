@@ -147,6 +147,15 @@ spec:
             enabled: true
             storageClassName: gp3
             size: 10Gi
+          # DB · ALB 지표는 CloudWatch 에서 가져온다 (권한: infra/aws/core/locals.tf 의 pod_identity.grafana)
+          additionalDataSources:
+            - name: CloudWatch
+              type: cloudwatch
+              uid: cloudwatch
+              access: proxy
+              jsonData:
+                authType: default
+                defaultRegion: ap-northeast-2
           # Grafana 전용 ALB 로 연다 (허용 IP: k8s/platform/ingressclass-grafana.yaml)
           ingress:
             enabled: true

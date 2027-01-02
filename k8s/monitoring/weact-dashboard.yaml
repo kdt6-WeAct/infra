@@ -22,12 +22,21 @@ data:
       "schemaVersion": 39,
       "version": 1,
       "editable": true,
-      "refresh": "30s",
+      "refresh": "1m",
       "time": {
         "from": "now-3h",
         "to": "now"
       },
       "graphTooltip": 1,
+      "links": [
+        {
+          "title": "CloudWatch 에서 보기",
+          "type": "link",
+          "icon": "external link",
+          "targetBlank": true,
+          "url": "https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#dashboards/dashboard/kdt6-weact-monitoring"
+        }
+      ],
       "templating": {
         "list": [
           {
@@ -43,65 +52,85 @@ data:
         ]
       },
       "annotations": {
-        "list": []
+        "list": [
+          {
+            "name": "장애 · 주의 알림",
+            "enable": true,
+            "iconColor": "#d03b3b",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${datasource}"
+            },
+            "expr": "ALERTS{alertstate=\"firing\",severity=~\"critical|warning\"}",
+            "step": "60s",
+            "titleFormat": "{{alertname}}",
+            "textFormat": "{{pod}}{{deployment}}"
+          }
+        ]
       },
       "panels": [
         {
           "id": 1,
-          "type": "row",
-          "title": "지금 정상인가?",
-          "collapsed": false,
-          "gridPos": {
-            "x": 0,
-            "y": 0,
-            "w": 24,
-            "h": 1
-          },
-          "panels": []
-        },
-        {
-          "id": 2,
-          "title": "web 정상 파드",
-          "description": "2개 이상이면 정상. 0이면 서비스 중단",
           "type": "stat",
+          "title": "web · was 상태",
+          "description": "장애: web 또는 was 가 0개 / 주의: 파드가 모자라거나 알림이 울리는 중",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
           "gridPos": {
             "x": 0,
-            "y": 1,
-            "w": 4,
-            "h": 5
+            "y": 0,
+            "w": 12,
+            "h": 4
           },
           "fieldConfig": {
             "defaults": {
-              "unit": "short",
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "red",
+                    "color": "#2e9e4f",
                     "value": null
                   },
                   {
-                    "color": "orange",
+                    "color": "#e0a100",
                     "value": 1
                   },
                   {
-                    "color": "green",
+                    "color": "#d03b3b",
                     "value": 2
                   }
                 ]
               },
               "color": {
                 "mode": "thresholds"
-              }
+              },
+              "noValue": "확인 불가",
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "✅ 정상",
+                      "index": 0
+                    },
+                    "1": {
+                      "text": "⚠️ 주의",
+                      "index": 1
+                    },
+                    "2": {
+                      "text": "🚨 장애",
+                      "index": 2
+                    }
+                  }
+                }
+              ]
             },
             "overrides": []
           },
           "options": {
-            "colorMode": "background",
+            "colorMode": "background_solid",
             "graphMode": "none",
             "textMode": "value",
             "justifyMode": "center",
@@ -111,6 +140,528 @@ data:
               ],
               "fields": "",
               "values": false
+            },
+            "text": {
+              "valueSize": 54
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "clamp_max(max(kube_deployment_status_replicas_available{namespace=\"weact\"} < bool kube_deployment_spec_replicas{namespace=\"weact\"}) + (count(ALERTS{alertstate=\"firing\",severity=~\"critical|warning\"}) or vector(0)), 1) + max(kube_deployment_status_replicas_available{namespace=\"weact\"} == bool 0)",
+              "legendFormat": "",
+              "instant": true,
+              "range": false
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "DB 상태",
+          "description": "최근 10분 안에 DB 지표가 들어왔는지 본다 (CloudWatch). 값이 없으면 DB 가 꺼졌거나 CloudWatch 연결이 끊긴 것",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 4
+          },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#d03b3b",
+                    "value": null
+                  },
+                  {
+                    "color": "#2e9e4f",
+                    "value": 1
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              },
+              "noValue": "🚨 값 없음",
+              "mappings": [
+                {
+                  "type": "range",
+                  "options": {
+                    "from": 1,
+                    "to": null,
+                    "result": {
+                      "text": "✅ 정상",
+                      "index": 0
+                    }
+                  }
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "options": {
+            "colorMode": "background_solid",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "text": {
+              "valueSize": 54
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "region": "default",
+              "namespace": "AWS/RDS",
+              "metricName": "CPUUtilization",
+              "dimensions": {
+                "DBInstanceIdentifier": [
+                  "kdt6-weact-rds-main"
+                ]
+              },
+              "matchExact": true,
+              "statistic": "SampleCount",
+              "period": "60",
+              "label": "",
+              "id": "",
+              "expression": ""
+            }
+          ],
+          "timeFrom": "10m",
+          "hideTimeOverride": true
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "DB CPU",
+          "description": "80% 를 10분 넘게 넘으면 Slack 알림",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 7,
+            "w": 6,
+            "h": 3
+          },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#2e9e4f",
+                    "value": null
+                  },
+                  {
+                    "color": "#e0a100",
+                    "value": 60
+                  },
+                  {
+                    "color": "#d03b3b",
+                    "value": 80
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              },
+              "noValue": "확인 불가",
+              "unit": "percent",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "text": {
+              "valueSize": 36
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "region": "default",
+              "namespace": "AWS/RDS",
+              "metricName": "CPUUtilization",
+              "dimensions": {
+                "DBInstanceIdentifier": [
+                  "kdt6-weact-rds-main"
+                ]
+              },
+              "matchExact": true,
+              "statistic": "Average",
+              "period": "60",
+              "label": "",
+              "id": "",
+              "expression": ""
+            }
+          ],
+          "timeFrom": "15m",
+          "hideTimeOverride": true
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "DB 연결",
+          "description": "100개를 넘으면 Slack 알림",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "gridPos": {
+            "x": 6,
+            "y": 7,
+            "w": 6,
+            "h": 3
+          },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#2e9e4f",
+                    "value": null
+                  },
+                  {
+                    "color": "#e0a100",
+                    "value": 70
+                  },
+                  {
+                    "color": "#d03b3b",
+                    "value": 100
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              },
+              "noValue": "확인 불가",
+              "unit": "suffix:개",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "text": {
+              "valueSize": 36
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "region": "default",
+              "namespace": "AWS/RDS",
+              "metricName": "DatabaseConnections",
+              "dimensions": {
+                "DBInstanceIdentifier": [
+                  "kdt6-weact-rds-main"
+                ]
+              },
+              "matchExact": true,
+              "statistic": "Maximum",
+              "period": "60",
+              "label": "",
+              "id": "",
+              "expression": ""
+            }
+          ],
+          "timeFrom": "15m",
+          "hideTimeOverride": true
+        },
+        {
+          "id": 5,
+          "type": "stat",
+          "title": "DB 남은 공간",
+          "description": "3GB 아래면 Slack 알림",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 7,
+            "w": 6,
+            "h": 3
+          },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#d03b3b",
+                    "value": null
+                  },
+                  {
+                    "color": "#e0a100",
+                    "value": 3221225472
+                  },
+                  {
+                    "color": "#2e9e4f",
+                    "value": 5368709120
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              },
+              "noValue": "확인 불가",
+              "unit": "bytes",
+              "decimals": 1
+            },
+            "overrides": []
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "text": {
+              "valueSize": 36
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "region": "default",
+              "namespace": "AWS/RDS",
+              "metricName": "FreeStorageSpace",
+              "dimensions": {
+                "DBInstanceIdentifier": [
+                  "kdt6-weact-rds-main"
+                ]
+              },
+              "matchExact": true,
+              "statistic": "Minimum",
+              "period": "60",
+              "label": "",
+              "id": "",
+              "expression": ""
+            }
+          ],
+          "timeFrom": "15m",
+          "hideTimeOverride": true
+        },
+        {
+          "id": 6,
+          "type": "stat",
+          "title": "앱 오류 5XX (1시간)",
+          "description": "web 이 낸 5XX 오류 수. 오류가 없으면 값이 안 들어와서 없음으로 나온다",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "gridPos": {
+            "x": 18,
+            "y": 7,
+            "w": 6,
+            "h": 3
+          },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#2e9e4f",
+                    "value": null
+                  },
+                  {
+                    "color": "#e0a100",
+                    "value": 1
+                  },
+                  {
+                    "color": "#d03b3b",
+                    "value": 10
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              },
+              "noValue": "없음",
+              "unit": "suffix:건",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "sum"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "text": {
+              "valueSize": 36
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "region": "default",
+              "namespace": "AWS/ApplicationELB",
+              "metricName": "HTTPCode_Target_5XX_Count",
+              "dimensions": {
+                "LoadBalancer": [
+                  "app/k8s-gateway-public-ba99e6ef9f/7d1b4153604851f8"
+                ]
+              },
+              "matchExact": true,
+              "statistic": "Sum",
+              "period": "60",
+              "label": "",
+              "id": "",
+              "expression": ""
+            }
+          ],
+          "timeFrom": "1h",
+          "hideTimeOverride": true
+        },
+        {
+          "id": 7,
+          "type": "stat",
+          "title": "web 파드",
+          "description": "요청을 받을 수 있는 파드 수. 2개 이상이면 정상, 0개면 중단",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 4,
+            "w": 6,
+            "h": 3
+          },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#d03b3b",
+                    "value": null
+                  },
+                  {
+                    "color": "#e0a100",
+                    "value": 1
+                  },
+                  {
+                    "color": "#2e9e4f",
+                    "value": 2
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              },
+              "noValue": "확인 불가",
+              "unit": "suffix:개"
+            },
+            "overrides": []
+          },
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "text": {
+              "valueSize": 36
             }
           },
           "targets": [
@@ -128,48 +679,49 @@ data:
           ]
         },
         {
-          "id": 3,
-          "title": "was 정상 파드",
-          "description": "2개 이상이면 정상. 0이면 서비스 중단",
+          "id": 8,
           "type": "stat",
+          "title": "was 파드",
+          "description": "요청을 받을 수 있는 파드 수. 2개 이상이면 정상, 0개면 중단",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
           "gridPos": {
-            "x": 4,
-            "y": 1,
-            "w": 4,
-            "h": 5
+            "x": 6,
+            "y": 4,
+            "w": 6,
+            "h": 3
           },
           "fieldConfig": {
             "defaults": {
-              "unit": "short",
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "red",
+                    "color": "#d03b3b",
                     "value": null
                   },
                   {
-                    "color": "orange",
+                    "color": "#e0a100",
                     "value": 1
                   },
                   {
-                    "color": "green",
+                    "color": "#2e9e4f",
                     "value": 2
                   }
                 ]
               },
               "color": {
                 "mode": "thresholds"
-              }
+              },
+              "noValue": "확인 불가",
+              "unit": "suffix:개"
             },
             "overrides": []
           },
           "options": {
-            "colorMode": "background",
+            "colorMode": "value",
             "graphMode": "none",
             "textMode": "value",
             "justifyMode": "center",
@@ -179,6 +731,9 @@ data:
               ],
               "fields": "",
               "values": false
+            },
+            "text": {
+              "valueSize": 36
             }
           },
           "targets": [
@@ -196,48 +751,49 @@ data:
           ]
         },
         {
-          "id": 4,
-          "title": "준비된 노드",
-          "description": "서버 대수. Auto Mode 가 자동으로 조절한다",
+          "id": 9,
           "type": "stat",
+          "title": "서버 (노드)",
+          "description": "준비된 노드 수. 2대 이상이면 정상",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
           "gridPos": {
-            "x": 8,
-            "y": 1,
-            "w": 4,
-            "h": 5
+            "x": 12,
+            "y": 4,
+            "w": 6,
+            "h": 3
           },
           "fieldConfig": {
             "defaults": {
-              "unit": "short",
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "red",
+                    "color": "#d03b3b",
                     "value": null
                   },
                   {
-                    "color": "orange",
+                    "color": "#e0a100",
                     "value": 1
                   },
                   {
-                    "color": "green",
+                    "color": "#2e9e4f",
                     "value": 2
                   }
                 ]
               },
               "color": {
                 "mode": "thresholds"
-              }
+              },
+              "noValue": "확인 불가",
+              "unit": "suffix:대"
             },
             "overrides": []
           },
           "options": {
-            "colorMode": "background",
+            "colorMode": "value",
             "graphMode": "none",
             "textMode": "value",
             "justifyMode": "center",
@@ -247,6 +803,9 @@ data:
               ],
               "fields": "",
               "values": false
+            },
+            "text": {
+              "valueSize": 36
             }
           },
           "targets": [
@@ -264,177 +823,45 @@ data:
           ]
         },
         {
-          "id": 5,
-          "title": "켜지지 못한 파드",
-          "description": "이미지를 못 받거나 반복해서 꺼지는 파드",
+          "id": 10,
           "type": "stat",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "x": 12,
-            "y": 1,
-            "w": 4,
-            "h": 5
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "red",
-                    "value": 1
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "colorMode": "background",
-            "graphMode": "none",
-            "textMode": "value",
-            "justifyMode": "center",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "sum(kube_pod_container_status_waiting_reason{namespace=\"weact\"}) or vector(0)",
-              "legendFormat": "",
-              "instant": true,
-              "range": false
-            }
-          ]
-        },
-        {
-          "id": 6,
-          "title": "재시작 (24시간)",
-          "description": "0이 정상. 늘어나면 메모리나 DB 연결을 확인",
-          "type": "stat",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "x": 16,
-            "y": 1,
-            "w": 4,
-            "h": 5
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "orange",
-                    "value": 1
-                  },
-                  {
-                    "color": "red",
-                    "value": 5
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "decimals": 0
-            },
-            "overrides": []
-          },
-          "options": {
-            "colorMode": "background",
-            "graphMode": "none",
-            "textMode": "value",
-            "justifyMode": "center",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"weact\"}[24h])) or vector(0)",
-              "legendFormat": "",
-              "instant": true,
-              "range": false
-            }
-          ]
-        },
-        {
-          "id": 7,
           "title": "울리는 알림",
-          "description": "클러스터 전체에서 지금 울리는 critical · warning 알림 수",
-          "type": "stat",
+          "description": "지금 Slack 으로 나가는 알림 수",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
           "gridPos": {
-            "x": 20,
-            "y": 1,
-            "w": 4,
-            "h": 5
+            "x": 18,
+            "y": 4,
+            "w": 6,
+            "h": 3
           },
           "fieldConfig": {
             "defaults": {
-              "unit": "short",
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "#2e9e4f",
                     "value": null
                   },
                   {
-                    "color": "orange",
+                    "color": "#e0a100",
                     "value": 1
                   }
                 ]
               },
               "color": {
                 "mode": "thresholds"
-              }
+              },
+              "noValue": "확인 불가",
+              "unit": "suffix:개"
             },
             "overrides": []
           },
           "options": {
-            "colorMode": "background",
+            "colorMode": "value",
             "graphMode": "none",
             "textMode": "value",
             "justifyMode": "center",
@@ -444,6 +871,9 @@ data:
               ],
               "fields": "",
               "values": false
+            },
+            "text": {
+              "valueSize": 36
             }
           },
           "targets": [
@@ -461,69 +891,513 @@ data:
           ]
         },
         {
-          "id": 8,
-          "type": "row",
-          "title": "앱: 바쁜가?",
-          "collapsed": false,
-          "gridPos": {
-            "x": 0,
-            "y": 6,
-            "w": 24,
-            "h": 1
-          },
-          "panels": []
-        },
-        {
-          "id": 9,
-          "title": "CPU 사용률 (70%를 넘으면 파드가 늘어남)",
-          "description": "맡아 둔 CPU(requests) 대비 실제 사용량. HPA 가 보는 값",
-          "type": "timeseries",
+          "id": 11,
+          "type": "bargauge",
+          "title": "앱은 여유가 있나? (막대가 짧을수록 여유)",
+          "description": "CPU 는 예약 대비(70% 를 넘으면 파드가 늘어난다), 메모리는 한도 대비(100% 면 강제 종료)",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
           "gridPos": {
             "x": 0,
-            "y": 7,
+            "y": 10,
+            "w": 12,
+            "h": 7
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "decimals": 0,
+              "min": 0,
+              "max": 100,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#2e9e4f",
+                    "value": null
+                  },
+                  {
+                    "color": "#e0a100",
+                    "value": 70
+                  },
+                  {
+                    "color": "#d03b3b",
+                    "value": 85
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "showUnfilled": true,
+            "valueMode": "text",
+            "namePlacement": "top",
+            "sizing": "auto",
+            "minVizHeight": 14,
+            "maxVizHeight": 300,
+            "minVizWidth": 8,
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "100 * sum by (app) (label_replace(rate(container_cpu_usage_seconds_total{namespace=\"weact\",container!=\"\",image!=\"\"}[5m]),\"app\",\"$1\",\"pod\",\"(web|was)-.*\")) / sum by (app) (label_replace(kube_pod_container_resource_requests{namespace=\"weact\",resource=\"cpu\"},\"app\",\"$1\",\"pod\",\"(web|was)-.*\"))",
+              "legendFormat": "{{app}} CPU",
+              "instant": true,
+              "range": false
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "100 * sum by (app) (label_replace(container_memory_working_set_bytes{namespace=\"weact\",container!=\"\",image!=\"\"},\"app\",\"$1\",\"pod\",\"(web|was)-.*\")) / sum by (app) (label_replace(kube_pod_container_resource_limits{namespace=\"weact\",resource=\"memory\"},\"app\",\"$1\",\"pod\",\"(web|was)-.*\"))",
+              "legendFormat": "{{app}} 메모리",
+              "instant": true,
+              "range": false
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "type": "bargauge",
+          "title": "서버는 여유가 있나? (가장 바쁜 서버)",
+          "description": "노드 중 가장 바쁜 쪽",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 10,
+            "w": 12,
+            "h": 7
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "decimals": 0,
+              "min": 0,
+              "max": 100,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#2e9e4f",
+                    "value": null
+                  },
+                  {
+                    "color": "#e0a100",
+                    "value": 70
+                  },
+                  {
+                    "color": "#d03b3b",
+                    "value": 85
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "showUnfilled": true,
+            "valueMode": "text",
+            "namePlacement": "top",
+            "sizing": "auto",
+            "minVizHeight": 14,
+            "maxVizHeight": 300,
+            "minVizWidth": 8,
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max(100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))))",
+              "legendFormat": "CPU",
+              "instant": true,
+              "range": false
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "max(100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes))",
+              "legendFormat": "메모리",
+              "instant": true,
+              "range": false
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "type": "table",
+          "title": "지금 울리는 알림 목록 (web · was · 서버)",
+          "description": "비어 있으면 정상",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 17,
+            "w": 24,
+            "h": 5
+          },
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "✅ 지금 울리는 알림이 없습니다",
+              "custom": {
+                "align": "left"
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": ".*"
+                },
+                "properties": [
+                  {
+                    "id": "noValue",
+                    "value": "-"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "심각도"
+                },
+                "properties": [
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "critical": {
+                            "text": "🚨 긴급",
+                            "color": "#d03b3b",
+                            "index": 0
+                          },
+                          "warning": {
+                            "text": "⚠️ 주의",
+                            "color": "#e0a100",
+                            "index": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "ALERTS{alertstate=\"firing\",severity=~\"critical|warning\"}",
+              "legendFormat": "",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "severity",
+                    "alertname",
+                    "namespace",
+                    "pod",
+                    "deployment"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "indexByName": {
+                  "severity": 0,
+                  "alertname": 1,
+                  "namespace": 2,
+                  "deployment": 3,
+                  "pod": 4
+                },
+                "renameByName": {
+                  "severity": "심각도",
+                  "alertname": "알림",
+                  "namespace": "위치",
+                  "deployment": "앱",
+                  "pod": "파드"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "type": "row",
+          "title": "시간에 따른 변화 (빨간 띠 = 알림이 울린 시간)",
+          "collapsed": false,
+          "gridPos": {
+            "x": 0,
+            "y": 22,
+            "w": 24,
+            "h": 1
+          },
+          "panels": []
+        },
+        {
+          "id": 15,
+          "type": "timeseries",
+          "title": "파드 수",
+          "description": "줄었다가 돌아오면 자동 복구된 것",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 23,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 0,
+                "showPoints": "never",
+                "spanNulls": false
+              },
+              "decimals": 0,
+              "max": 4
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "web.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#3987e5"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "was.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d95926"
+                    }
+                  },
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "fill": "dash",
+                      "dash": [
+                        12,
+                        10
+                      ]
+                    }
+                  },
+                  {
+                    "id": "custom.lineWidth",
+                    "value": 3
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "showLegend": true,
+              "displayMode": "list",
+              "placement": "bottom",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "kube_deployment_status_replicas_available{namespace=\"weact\"}",
+              "legendFormat": "{{deployment}}",
+              "instant": false,
+              "range": true
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "type": "timeseries",
+          "title": "앱 CPU (점선 70%: 파드가 늘어남)",
+          "description": "예약 대비 사용률",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 23,
             "w": 12,
             "h": 8
           },
           "fieldConfig": {
             "defaults": {
               "unit": "percent",
+              "min": 0,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 0,
+                "showPoints": "never",
+                "spanNulls": false,
+                "thresholdsStyle": {
+                  "mode": "dashed"
+                }
+              },
+              "max": 100,
+              "decimals": 1,
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "transparent",
                     "value": null
                   },
                   {
-                    "color": "red",
+                    "color": "#e0a100",
                     "value": 70
                   }
                 ]
-              },
-              "color": {
-                "mode": "palette-classic"
-              },
-              "min": 0,
-              "custom": {
-                "lineWidth": 2,
-                "fillOpacity": 8,
-                "showPoints": "never",
-                "thresholdsStyle": {
-                  "mode": "dashed"
-                }
               }
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "web.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#3987e5"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "was.*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d95926"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "legend": {
+              "showLegend": true,
               "displayMode": "list",
               "placement": "bottom",
-              "showLegend": true
+              "calcs": [
+                "lastNotNull"
+              ]
             },
             "tooltip": {
               "mode": "multi",
@@ -545,56 +1419,75 @@ data:
           ]
         },
         {
-          "id": 10,
-          "title": "메모리 사용률 (100%면 강제 종료)",
-          "description": "최대치(limits) 대비 실제 사용량",
+          "id": 17,
           "type": "timeseries",
+          "title": "DB CPU (점선 80%: 알림)",
+          "description": "RDS",
           "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
           },
           "gridPos": {
-            "x": 12,
-            "y": 7,
+            "x": 0,
+            "y": 31,
             "w": 12,
             "h": 8
           },
           "fieldConfig": {
             "defaults": {
               "unit": "percent",
+              "min": 0,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 0,
+                "showPoints": "never",
+                "spanNulls": false,
+                "thresholdsStyle": {
+                  "mode": "dashed"
+                }
+              },
+              "max": 100,
+              "decimals": 1,
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "transparent",
                     "value": null
                   },
                   {
-                    "color": "red",
-                    "value": 85
+                    "color": "#e0a100",
+                    "value": 80
                   }
                 ]
-              },
-              "color": {
-                "mode": "palette-classic"
-              },
-              "min": 0,
-              "custom": {
-                "lineWidth": 2,
-                "fillOpacity": 8,
-                "showPoints": "never",
-                "thresholdsStyle": {
-                  "mode": "dashed"
-                }
               }
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": ".*"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#3987e5"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "legend": {
+              "showLegend": true,
               "displayMode": "list",
               "placement": "bottom",
-              "showLegend": true
+              "calcs": [
+                "lastNotNull"
+              ]
             },
             "tooltip": {
               "mode": "multi",
@@ -605,63 +1498,97 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
               },
-              "expr": "100 * sum by (app) (label_replace(container_memory_working_set_bytes{namespace=\"weact\",container!=\"\",image!=\"\"},\"app\",\"$1\",\"pod\",\"(web|was)-.*\")) / sum by (app) (label_replace(kube_pod_container_resource_limits{namespace=\"weact\",resource=\"memory\"},\"app\",\"$1\",\"pod\",\"(web|was)-.*\"))",
-              "legendFormat": "{{app}}",
-              "instant": false,
-              "range": true
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "region": "default",
+              "namespace": "AWS/RDS",
+              "metricName": "CPUUtilization",
+              "dimensions": {
+                "DBInstanceIdentifier": [
+                  "kdt6-weact-rds-main"
+                ]
+              },
+              "matchExact": true,
+              "statistic": "Average",
+              "period": "60",
+              "label": "DB CPU",
+              "id": "",
+              "expression": ""
             }
           ]
         },
         {
-          "id": 11,
-          "title": "파드 수 변화",
-          "description": "정상이 목표보다 적으면 파드가 모자란 상태",
+          "id": 18,
           "type": "timeseries",
+          "title": "접속 수와 오류 (1분마다)",
+          "description": "web ALB. 오류 선이 올라오면 사용자가 실패를 겪고 있는 것",
           "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
           },
           "gridPos": {
-            "x": 0,
-            "y": 15,
+            "x": 12,
+            "y": 31,
             "w": 12,
             "h": 8
           },
           "fieldConfig": {
             "defaults": {
               "unit": "short",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  }
-                ]
-              },
-              "color": {
-                "mode": "palette-classic"
-              },
               "min": 0,
               "custom": {
                 "lineWidth": 2,
-                "fillOpacity": 8,
+                "fillOpacity": 0,
                 "showPoints": "never",
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              }
+                "spanNulls": false
+              },
+              "decimals": 0
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "접속"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#3987e5"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": ".*오류"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d03b3b"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "legend": {
+              "showLegend": true,
               "displayMode": "list",
               "placement": "bottom",
-              "showLegend": true
+              "calcs": [
+                "lastNotNull"
+              ]
             },
             "tooltip": {
               "mode": "multi",
@@ -672,315 +1599,920 @@ data:
             {
               "refId": "A",
               "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
               },
-              "expr": "kube_deployment_status_replicas_available{namespace=\"weact\"}",
-              "legendFormat": "{{deployment}} 정상",
-              "instant": false,
-              "range": true
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "region": "default",
+              "namespace": "AWS/ApplicationELB",
+              "metricName": "RequestCount",
+              "dimensions": {
+                "LoadBalancer": [
+                  "app/k8s-gateway-public-ba99e6ef9f/7d1b4153604851f8"
+                ]
+              },
+              "matchExact": true,
+              "statistic": "Sum",
+              "period": "60",
+              "label": "접속",
+              "id": "",
+              "expression": ""
             },
             {
               "refId": "B",
               "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
               },
-              "expr": "kube_deployment_spec_replicas{namespace=\"weact\"}",
-              "legendFormat": "{{deployment}} 목표",
-              "instant": false,
-              "range": true
-            }
-          ]
-        },
-        {
-          "id": 12,
-          "title": "받은 데이터 양",
-          "description": "접속이 몰리면 올라간다",
-          "type": "timeseries",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "x": 12,
-            "y": 15,
-            "w": 12,
-            "h": 8
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "Bps",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  }
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "region": "default",
+              "namespace": "AWS/ApplicationELB",
+              "metricName": "HTTPCode_Target_5XX_Count",
+              "dimensions": {
+                "LoadBalancer": [
+                  "app/k8s-gateway-public-ba99e6ef9f/7d1b4153604851f8"
                 ]
               },
-              "color": {
-                "mode": "palette-classic"
-              },
-              "min": 0,
-              "custom": {
-                "lineWidth": 2,
-                "fillOpacity": 8,
-                "showPoints": "never",
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              }
+              "matchExact": true,
+              "statistic": "Sum",
+              "period": "60",
+              "label": "앱 오류",
+              "id": "",
+              "expression": ""
             },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
             {
-              "refId": "A",
+              "refId": "C",
               "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
               },
-              "expr": "sum by (app) (label_replace(rate(container_network_receive_bytes_total{namespace=\"weact\"}[5m]),\"app\",\"$1\",\"pod\",\"(web|was)-.*\"))",
-              "legendFormat": "{{app}}",
-              "instant": false,
-              "range": true
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "region": "default",
+              "namespace": "AWS/ApplicationELB",
+              "metricName": "HTTPCode_ELB_5XX_Count",
+              "dimensions": {
+                "LoadBalancer": [
+                  "app/k8s-gateway-public-ba99e6ef9f/7d1b4153604851f8"
+                ]
+              },
+              "matchExact": true,
+              "statistic": "Sum",
+              "period": "60",
+              "label": "입구 오류",
+              "id": "",
+              "expression": ""
             }
           ]
         },
         {
-          "id": 13,
+          "id": 28,
           "type": "row",
-          "title": "서버(노드): 여유가 있나?",
-          "collapsed": false,
+          "title": "자세히 보기 (눌러서 펼치기)",
+          "collapsed": true,
           "gridPos": {
             "x": 0,
-            "y": 23,
+            "y": 39,
             "w": 24,
             "h": 1
           },
-          "panels": []
-        },
-        {
-          "id": 14,
-          "title": "노드 CPU",
-          "description": "",
-          "type": "timeseries",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "x": 0,
-            "y": 24,
-            "w": 8,
-            "h": 8
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "percent",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
+          "panels": [
+            {
+              "id": 19,
+              "type": "timeseries",
+              "title": "DB 연결 수",
+              "description": "CloudWatch",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 40,
+                "w": 12,
+                "h": 8
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 0,
+                    "showPoints": "never",
+                    "spanNulls": false
+                  }
+                },
+                "overrides": [
                   {
-                    "color": "green",
-                    "value": null
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "읽기|연결|남은.*|평균"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#3987e5"
+                        }
+                      }
+                    ]
                   },
                   {
-                    "color": "red",
-                    "value": 85
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "쓰기"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#d95926"
+                        }
+                      }
+                    ]
                   }
                 ]
               },
-              "color": {
-                "mode": "palette-classic"
-              },
-              "min": 0,
-              "custom": {
-                "lineWidth": 2,
-                "fillOpacity": 8,
-                "showPoints": "never",
-                "thresholdsStyle": {
-                  "mode": "dashed"
+              "options": {
+                "legend": {
+                  "showLegend": true,
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
                 }
               },
-              "max": 100
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "cloudwatch",
+                    "uid": "cloudwatch"
+                  },
+                  "queryMode": "Metrics",
+                  "metricQueryType": 0,
+                  "metricEditorMode": 0,
+                  "region": "default",
+                  "namespace": "AWS/RDS",
+                  "metricName": "DatabaseConnections",
+                  "dimensions": {
+                    "DBInstanceIdentifier": [
+                      "kdt6-weact-rds-main"
+                    ]
+                  },
+                  "matchExact": true,
+                  "statistic": "Maximum",
+                  "period": "60",
+                  "label": "연결",
+                  "id": "",
+                  "expression": ""
+                }
+              ]
             },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
             {
-              "refId": "A",
+              "id": 20,
+              "type": "timeseries",
+              "title": "DB 읽기 · 쓰기 지연",
+              "description": "CloudWatch",
               "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
               },
-              "expr": "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))) * on(instance) group_left(nodename) node_uname_info",
-              "legendFormat": "{{nodename}}",
-              "instant": false,
-              "range": true
-            }
-          ]
-        },
-        {
-          "id": 15,
-          "title": "노드 메모리",
-          "description": "",
-          "type": "timeseries",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "x": 8,
-            "y": 24,
-            "w": 8,
-            "h": 8
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "percent",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
+              "gridPos": {
+                "x": 12,
+                "y": 40,
+                "w": 12,
+                "h": 8
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 0,
+                    "showPoints": "never",
+                    "spanNulls": false
+                  }
+                },
+                "overrides": [
                   {
-                    "color": "green",
-                    "value": null
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "읽기|연결|남은.*|평균"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#3987e5"
+                        }
+                      }
+                    ]
                   },
                   {
-                    "color": "red",
-                    "value": 85
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "쓰기"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#d95926"
+                        }
+                      }
+                    ]
                   }
                 ]
               },
-              "color": {
-                "mode": "palette-classic"
-              },
-              "min": 0,
-              "custom": {
-                "lineWidth": 2,
-                "fillOpacity": 8,
-                "showPoints": "never",
-                "thresholdsStyle": {
-                  "mode": "dashed"
+              "options": {
+                "legend": {
+                  "showLegend": true,
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
                 }
               },
-              "max": 100
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "cloudwatch",
+                    "uid": "cloudwatch"
+                  },
+                  "queryMode": "Metrics",
+                  "metricQueryType": 0,
+                  "metricEditorMode": 0,
+                  "region": "default",
+                  "namespace": "AWS/RDS",
+                  "metricName": "ReadLatency",
+                  "dimensions": {
+                    "DBInstanceIdentifier": [
+                      "kdt6-weact-rds-main"
+                    ]
+                  },
+                  "matchExact": true,
+                  "statistic": "Average",
+                  "period": "60",
+                  "label": "읽기",
+                  "id": "",
+                  "expression": ""
+                },
+                {
+                  "refId": "B",
+                  "datasource": {
+                    "type": "cloudwatch",
+                    "uid": "cloudwatch"
+                  },
+                  "queryMode": "Metrics",
+                  "metricQueryType": 0,
+                  "metricEditorMode": 0,
+                  "region": "default",
+                  "namespace": "AWS/RDS",
+                  "metricName": "WriteLatency",
+                  "dimensions": {
+                    "DBInstanceIdentifier": [
+                      "kdt6-weact-rds-main"
+                    ]
+                  },
+                  "matchExact": true,
+                  "statistic": "Average",
+                  "period": "60",
+                  "label": "쓰기",
+                  "id": "",
+                  "expression": ""
+                }
+              ]
             },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
             {
-              "refId": "A",
+              "id": 21,
+              "type": "timeseries",
+              "title": "DB 남은 공간",
+              "description": "CloudWatch",
               "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
               },
-              "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info",
-              "legendFormat": "{{nodename}}",
-              "instant": false,
-              "range": true
-            }
-          ]
-        },
-        {
-          "id": 16,
-          "title": "노드 네트워크 (받기)",
-          "description": "",
-          "type": "timeseries",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "x": 16,
-            "y": 24,
-            "w": 8,
-            "h": 8
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "Bps",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
+              "gridPos": {
+                "x": 0,
+                "y": 48,
+                "w": 12,
+                "h": 8
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "bytes",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 0,
+                    "showPoints": "never",
+                    "spanNulls": false
+                  }
+                },
+                "overrides": [
                   {
-                    "color": "green",
-                    "value": null
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "읽기|연결|남은.*|평균"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#3987e5"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "쓰기"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#d95926"
+                        }
+                      }
+                    ]
                   }
                 ]
               },
-              "color": {
-                "mode": "palette-classic"
-              },
-              "min": 0,
-              "custom": {
-                "lineWidth": 2,
-                "fillOpacity": 8,
-                "showPoints": "never",
-                "thresholdsStyle": {
-                  "mode": "off"
+              "options": {
+                "legend": {
+                  "showLegend": true,
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
                 }
-              }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "cloudwatch",
+                    "uid": "cloudwatch"
+                  },
+                  "queryMode": "Metrics",
+                  "metricQueryType": 0,
+                  "metricEditorMode": 0,
+                  "region": "default",
+                  "namespace": "AWS/RDS",
+                  "metricName": "FreeStorageSpace",
+                  "dimensions": {
+                    "DBInstanceIdentifier": [
+                      "kdt6-weact-rds-main"
+                    ]
+                  },
+                  "matchExact": true,
+                  "statistic": "Minimum",
+                  "period": "60",
+                  "label": "남은 공간",
+                  "id": "",
+                  "expression": ""
+                }
+              ]
             },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
             {
-              "refId": "A",
+              "id": 22,
+              "type": "timeseries",
+              "title": "응답 시간",
+              "description": "CloudWatch",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "gridPos": {
+                "x": 12,
+                "y": 48,
+                "w": 12,
+                "h": 8
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 0,
+                    "showPoints": "never",
+                    "spanNulls": false
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "읽기|연결|남은.*|평균"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#3987e5"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "쓰기"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#d95926"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "legend": {
+                  "showLegend": true,
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "cloudwatch",
+                    "uid": "cloudwatch"
+                  },
+                  "queryMode": "Metrics",
+                  "metricQueryType": 0,
+                  "metricEditorMode": 0,
+                  "region": "default",
+                  "namespace": "AWS/ApplicationELB",
+                  "metricName": "TargetResponseTime",
+                  "dimensions": {
+                    "LoadBalancer": [
+                      "app/k8s-gateway-public-ba99e6ef9f/7d1b4153604851f8"
+                    ]
+                  },
+                  "matchExact": true,
+                  "statistic": "Average",
+                  "period": "60",
+                  "label": "평균",
+                  "id": "",
+                  "expression": ""
+                }
+              ]
+            },
+            {
+              "id": 23,
+              "type": "timeseries",
+              "title": "앱 메모리 (%)",
+              "description": "",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum by (instance) (rate(node_network_receive_bytes_total{device!~\"lo|veth.*|eni.*\"}[5m])) * on(instance) group_left(nodename) node_uname_info",
-              "legendFormat": "{{nodename}}",
-              "instant": false,
-              "range": true
+              "gridPos": {
+                "x": 0,
+                "y": 56,
+                "w": 12,
+                "h": 8
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 0,
+                    "showPoints": "never",
+                    "spanNulls": false
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "web.*"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#3987e5"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "was.*"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#d95926"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "legend": {
+                  "showLegend": true,
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "expr": "100 * sum by (app) (label_replace(container_memory_working_set_bytes{namespace=\"weact\",container!=\"\",image!=\"\"},\"app\",\"$1\",\"pod\",\"(web|was)-.*\")) / sum by (app) (label_replace(kube_pod_container_resource_limits{namespace=\"weact\",resource=\"memory\"},\"app\",\"$1\",\"pod\",\"(web|was)-.*\"))",
+                  "legendFormat": "{{app}}",
+                  "instant": false,
+                  "range": true
+                }
+              ]
+            },
+            {
+              "id": 24,
+              "type": "timeseries",
+              "title": "앱이 받은 데이터",
+              "description": "",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "gridPos": {
+                "x": 12,
+                "y": 56,
+                "w": 12,
+                "h": 8
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "Bps",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 0,
+                    "showPoints": "never",
+                    "spanNulls": false
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "web.*"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#3987e5"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "was.*"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#d95926"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "legend": {
+                  "showLegend": true,
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "expr": "sum by (app) (label_replace(rate(container_network_receive_bytes_total{namespace=\"weact\"}[5m]),\"app\",\"$1\",\"pod\",\"(web|was)-.*\"))",
+                  "legendFormat": "{{app}}",
+                  "instant": false,
+                  "range": true
+                }
+              ]
+            },
+            {
+              "id": 25,
+              "type": "timeseries",
+              "title": "서버별 CPU (%)",
+              "description": "점선 85% 를 오래 넘으면 확인",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 64,
+                "w": 12,
+                "h": 8
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 0,
+                    "showPoints": "never",
+                    "spanNulls": false,
+                    "thresholdsStyle": {
+                      "mode": "dashed"
+                    }
+                  },
+                  "max": 100,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "transparent",
+                        "value": null
+                      },
+                      {
+                        "color": "#e0a100",
+                        "value": 85
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "showLegend": true,
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "expr": "(100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))) * on(instance) group_left(nodename) node_uname_info",
+                  "legendFormat": "{{nodename}}",
+                  "instant": false,
+                  "range": true
+                }
+              ]
+            },
+            {
+              "id": 26,
+              "type": "timeseries",
+              "title": "서버별 메모리 (%)",
+              "description": "점선 85% 를 오래 넘으면 확인",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "gridPos": {
+                "x": 12,
+                "y": 64,
+                "w": 12,
+                "h": 8
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 0,
+                    "showPoints": "never",
+                    "spanNulls": false,
+                    "thresholdsStyle": {
+                      "mode": "dashed"
+                    }
+                  },
+                  "max": 100,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "transparent",
+                        "value": null
+                      },
+                      {
+                        "color": "#e0a100",
+                        "value": 85
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "showLegend": true,
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "expr": "(100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * on(instance) group_left(nodename) node_uname_info",
+                  "legendFormat": "{{nodename}}",
+                  "instant": false,
+                  "range": true
+                }
+              ]
+            },
+            {
+              "id": 27,
+              "type": "timeseries",
+              "title": "파드 재시작 (1시간)",
+              "description": "올라가면 was 로그와 DB 연결을 확인",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 72,
+                "w": 24,
+                "h": 7
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "min": 0,
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 0,
+                    "showPoints": "never",
+                    "spanNulls": false
+                  },
+                  "decimals": 0
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "web.*"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#3987e5"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byRegexp",
+                      "options": "was.*"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#d95926"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "legend": {
+                  "showLegend": true,
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "expr": "sum by (app) (label_replace(increase(kube_pod_container_status_restarts_total{namespace=\"weact\"}[1h]),\"app\",\"$1\",\"pod\",\"(web|was)-.*\"))",
+                  "legendFormat": "{{app}}",
+                  "instant": false,
+                  "range": true
+                }
+              ]
             }
           ]
         }
