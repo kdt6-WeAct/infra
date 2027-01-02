@@ -78,18 +78,21 @@ spec:
             preStop:
               sleep:
                 seconds: {{ .Values.shutdown.preStopSeconds }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.healthCheck.path }}
+              port: http
+            {{- toYaml .Values.healthCheck.startup | nindent 12 }}
           readinessProbe:
             httpGet:
               path: {{ .Values.healthCheck.path }}
               port: http
-            initialDelaySeconds: {{ .Values.healthCheck.initialDelaySeconds }}
-            periodSeconds: 10
+            {{- toYaml .Values.healthCheck.readiness | nindent 12 }}
           livenessProbe:
             httpGet:
               path: {{ .Values.healthCheck.path }}
               port: http
-            initialDelaySeconds: {{ add .Values.healthCheck.initialDelaySeconds 20 }}
-            periodSeconds: 20
+            {{- toYaml .Values.healthCheck.liveness | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           securityContext:

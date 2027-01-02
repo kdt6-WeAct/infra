@@ -13,10 +13,24 @@ image:
 # 컨테이너가 듣는 포트
 port: 8080
 
-# 준비 · 생존 확인 경로 (ALB 헬스 체크도 같은 경로)
+# 프로브 경로 (ALB 헬스 체크도 같은 경로)
+#   startup  : 켜질 때까지 기다린다. 통과해야 나머지 둘이 시작된다 (최대 60초)
+#   readiness: 실패하면 요청을 받지 않는다 (15초). 회복하면 다시 받는다
+#   liveness : 실패하면 재시작한다 (60초). 부하로 잠깐 느린 것까지 재시작하지 않게 가장 느슨하게 둔다
 healthCheck:
   path: /health
-  initialDelaySeconds: 10
+  startup:
+    periodSeconds: 2
+    timeoutSeconds: 3
+    failureThreshold: 30
+  readiness:
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+  liveness:
+    periodSeconds: 15
+    timeoutSeconds: 5
+    failureThreshold: 4
 
 # HPA 를 켜면 이 값은 처음 배포 때만 쓴다
 replicas: 2
@@ -27,10 +41,12 @@ shutdown:
   preStopSeconds: 15
   terminationGracePeriodSeconds: 60
 
+# 예약(requests)은 실제 사용량에 맞춘다. 크게 잡으면 비어 있어도 노드가 늘어난다
+# HPA 도 예약 대비 사용률로 늘리므로, 바꾸면 확장 시점도 바뀐다
 resources:
   requests:
-    cpu: 250m
-    memory: 256Mi
+    cpu: 100m
+    memory: 64Mi
   limits:
     memory: 512Mi
 

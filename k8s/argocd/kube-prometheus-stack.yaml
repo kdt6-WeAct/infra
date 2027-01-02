@@ -41,8 +41,8 @@ spec:
             ruleSelectorNilUsesHelmValues: false
             resources:
               requests:
-                cpu: 500m
-                memory: 2Gi
+                cpu: 200m
+                memory: 1Gi
             storageSpec:
               volumeClaimTemplate:
                 spec:
