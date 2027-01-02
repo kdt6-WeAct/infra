@@ -163,7 +163,7 @@ k8s/
 │   ├── web.disabled.yaml          wave  1  이미지 준비 전이라 꺼 둠
 │   └── was.disabled.yaml          wave  1
 ├── platform/                # storageclass.yaml (gp3, 기본) · ingressclass.yaml (alb, 기본)
-├── gateway/                 # gatewayclass.yaml (alb, Auto Mode 내장 Gateway API)
+├── gateway/                 # gatewayclass.yaml (alb, Auto Mode 내장 Gateway API) · gateway-public.yaml (외부 진입점)
 ├── secret-store/            # cluster-secret-store.yaml (aws-secrets-manager)
 ├── charts/app/              # web · was 공용 Helm 차트
 └── apps/{web,was}/values.yaml  # 앱별 값 (TODO 만 채우면 됨)

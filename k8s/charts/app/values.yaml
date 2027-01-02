@@ -82,6 +82,15 @@ ingress:
   # 인증서 ARN을 입력하면 HTTPS를 활성화한다.
   certificateArn: ""
 
+# Gateway API 경로. 입구(Gateway)는 k8s/gateway/ 에 있다
+route:
+  enabled: false
+  path: /
+  gateway:
+    name: public
+    namespace: gateway
+    listener: http
+
 autoscaling:
   enabled: true
   minReplicas: 2

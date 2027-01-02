@@ -1,0 +1,55 @@
+#================================================
+# k8s/gateway/gateway-public.yaml
+# 외부 진입점. 이 Gateway 하나가 ALB 하나가 된다
+#   입구(공개 범위 · 포트 · 인증서)는 여기서, 경로는 각 앱의 HTTPRoute 에서 정한다
+#   앱과 네임스페이스를 나눠서 입구를 바꿀 수 있는 권한을 따로 줄 수 있게 한다
+#================================================
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway
+  labels:
+    # 설정만 두는 곳이라 파드가 뜰 일이 없다. 뜨더라도 가장 엄격한 기준을 적용한다
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: gateway.k8s.aws/v1
+kind: LoadBalancerConfiguration
+metadata:
+  name: public
+  namespace: gateway
+spec:
+  # 외부 공개는 일부러 적는다
+  scheme: internet-facing
+  loadBalancerAttributes:
+    # 형식에 맞지 않는 헤더를 버린다 (요청 위조 공격 방어)
+    - key: routing.http.drop_invalid_header_fields.enabled
+      value: "true"
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+  namespace: gateway
+spec:
+  gatewayClassName: alb
+  infrastructure:
+    parametersRef:
+      group: gateway.k8s.aws
+      kind: LoadBalancerConfiguration
+      name: public
+  listeners:
+    # TODO(HTTPS): 도메인과 인증서가 준비되면 443 을 추가하고 80 은 443 으로 넘긴다
+    - name: http
+      protocol: HTTP
+      port: 80
+      # weact 의 HTTPRoute 만 받는다. 다른 네임스페이스는 이 입구로 공개할 수 없다
+      allowedRoutes:
+        kinds:
+          - group: gateway.networking.k8s.io
+            kind: HTTPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: weact
