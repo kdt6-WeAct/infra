@@ -1,6 +1,6 @@
 #================================================
 # aws/core/main.tf
-# network → platform(EKS) → database(RDS) 순서로 연결된다
+# network → platform(EKS) → database(RDS) → alerting(알람) 순서로 연결된다
 #================================================
 
 module "network" {
@@ -35,4 +35,13 @@ module "database" {
   allowed_security_group_ids = { eks = module.platform.eks.cluster_security_group_id }
 
   rds = local.rds
+}
+
+module "alerting" {
+  source = "../modules/alerting"
+
+  namespace         = local.namespace
+  rds_identifier    = module.database.rds.identifier
+  slack_secret_name = local.alerting.slack_secret_name
+  albs              = local.alerting.albs
 }
