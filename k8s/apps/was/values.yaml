@@ -26,6 +26,12 @@ db:
   envNames:
     username: DB_USER
 
+secretEnv:
+  # 시작할 때 이 비밀번호로 테스트 계정(desk1~5 · vet1~10)을 만든다. 이미 있는 계정은 그대로 둔다
+  SEED_PASSWORD:
+    secretName: kdt6-weact/was-seed
+    property: password
+
 resources:
   requests:
     cpu: 200m

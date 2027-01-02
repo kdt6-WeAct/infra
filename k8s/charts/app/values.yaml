@@ -71,6 +71,10 @@ db:
     password: DB_PASSWORD
   refreshInterval: 1h
 
+# DB 말고 다른 비밀값: Secrets Manager 의 시크릿에서 값 하나를 읽어 환경 변수로 넣는다
+#   <환경 변수>: { secretName: <시크릿 이름>, property: <키> }
+secretEnv: {}
+
 service:
   port: 80
 
