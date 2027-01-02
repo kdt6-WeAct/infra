@@ -30,4 +30,13 @@ locals {
     slow_query_log       = "1"
     long_query_time      = "1"
   }
+
+  # Azure MySQL 복제에 필요한 값. 재부팅해야 적용되는 정적 파라미터라 따로 둔다
+  #   - lower_case_table_names : Azure 와 같은 1. RDS 를 만든 뒤에는 바꿀 수 없다
+  #   - gtid-mode              : 거래마다 번호를 붙여 어디까지 복제했는지 확인
+  static_parameters = {
+    lower_case_table_names   = "1"
+    gtid-mode                = "ON"
+    enforce_gtid_consistency = "ON"
+  }
 }
