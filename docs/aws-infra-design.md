@@ -74,7 +74,7 @@ infra/
 │   ├── core/              # VPC · EKS · RDS (아래 모듈 3개를 이어 붙임)
 │   ├── bootstrap-argocd/  # EKS 에 Argo CD 설치 + root Application
 │   └── modules/
-│       ├── network/       # VPC, 서브넷 3계층 × 2AZ, IGW, NAT(AZ별), 라우팅
+│       ├── network/       # VPC, 서브넷 3계층 × 2AZ, IGW, NAT(AZ별), 라우팅, VPN 게이트웨이
 │       ├── platform/      # EKS Auto Mode, KMS, 접근 항목, Pod Identity 역할
 │       └── database/      # RDS MySQL, 서브넷 그룹, 보안 그룹, 파라미터 그룹
 └── k8s/                   # Argo CD 가 동기화하는 매니페스트 (4절)
@@ -103,7 +103,7 @@ Terraform 폴더마다 같은 이름의 파일이 반복된다.
 |---|---|---|
 | global | `aws_iam_openid_connect_provider`, 역할 `kdt6-weact-iamrole-gha-plan`(ReadOnly, PR) · `gha-apply`(Admin, main) | 이미 작성된 초안. 로컬에서 1회 apply |
 | shared | ECR `kdt6-weact-ecr-web`, `kdt6-weact-ecr-was` | 태그 불변(IMMUTABLE), 푸시 시 스캔, KMS 암호화, 최근 30개 보관 |
-| core / network | VPC, 서브넷 6개, IGW, EIP · NAT 2개, 라우팅 테이블 6개 | private 은 같은 AZ의 NAT 로, db 는 인터넷 경로 없음 |
+| core / network | VPC, 서브넷 6개, IGW, EIP · NAT 2개, 라우팅 테이블 6개, VPN 게이트웨이 `kdt6-weact-vgw-main` | private 은 같은 AZ의 NAT 로, db 는 인터넷 경로 없음. VPN 은 Azure MySQL 복제용이라 경로를 db 에만 전파 (터널은 Azure 준비 뒤 추가) |
 | core / platform | EKS `kdt6-weact-eks-main` (1.36, Auto Mode), KMS 키, 클러스터 · 노드 역할, 접근 항목, Pod Identity 역할 | 아래 3.3 |
 | core / database | RDS `kdt6-weact-rds-main` (MySQL 8.4, db.m7g.large, Multi-AZ) | 아래 3.4 |
 | bootstrap-argocd | Helm `argo-cd` 10.20.12 (Argo CD v3.6.6), `argocd-apps` 2.0.9 (root → `k8s/argocd`) | 이후 배포는 전부 Git 으로 |
