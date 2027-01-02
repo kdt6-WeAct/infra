@@ -41,10 +41,12 @@ shutdown:
   preStopSeconds: 15
   terminationGracePeriodSeconds: 60
 
+# 예약(requests)은 실제 사용량에 맞춘다. 크게 잡으면 비어 있어도 노드가 늘어난다
+# HPA 도 예약 대비 사용률로 늘리므로, 바꾸면 확장 시점도 바뀐다
 resources:
   requests:
-    cpu: 250m
-    memory: 256Mi
+    cpu: 100m
+    memory: 64Mi
   limits:
     memory: 512Mi
 
