@@ -1,0 +1,37 @@
+#================================================
+# k8s/argocd/gateway-api-crds.yaml
+# Gateway API 를 쓰기 위한 정의(CRD)
+#   1) 표준: Gateway · HTTPRoute 등 (kubernetes-sigs/gateway-api)
+#   2) AWS 확장: ALB 세부 설정 (kubernetes-sigs/aws-load-balancer-controller)
+# 컨트롤러는 EKS Auto Mode 에 들어 있어서 설치하지 않는다
+#================================================
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gateway-api-crds
+  namespace: argocd
+  annotations:
+    # CRD 가 있어야 GatewayClass · Gateway 를 만들 수 있으므로 가장 먼저
+    argocd.argoproj.io/sync-wave: "-3"
+  # finalizer 를 두지 않는다. CRD 가 지워지면 그 종류의 리소스(Gateway 등)도 모두 지워진다
+spec:
+  project: default
+  # 태그는 나중에 바뀔 수 있어서 커밋으로 고정한다
+  sources:
+    - repoURL: https://github.com/kubernetes-sigs/gateway-api.git
+      targetRevision: c0836133e24073fcdcdbb1713aba3cc73a89d0b5 # v1.6.3
+      path: config/crd
+    - repoURL: https://github.com/kubernetes-sigs/aws-load-balancer-controller.git
+      targetRevision: 11eb202c97e4ae2ee45e0658c4cde9a4b59f33d4 # v3.5.0
+      path: config/crd/gateway
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      # 같은 이유로 자동 삭제를 끈다
+      prune: false
+      selfHeal: true
+    syncOptions:
+      # CRD 가 커서 client-side apply 의 annotation 크기 제한에 걸린다
+      - ServerSideApply=true
