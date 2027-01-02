@@ -71,10 +71,16 @@ spec:
             - name: {{ .Values.db.envNames.name }}
               value: {{ .Values.db.name | quote }}
             {{- end }}
-          {{- if .Values.db.enabled }}
+          {{- if or .Values.db.enabled .Values.secretEnv }}
           envFrom:
+            {{- if .Values.db.enabled }}
             - secretRef:
                 name: {{ include "app.dbSecret" . }}
+            {{- end }}
+            {{- if .Values.secretEnv }}
+            - secretRef:
+                name: {{ include "app.envSecret" . }}
+            {{- end }}
           {{- end }}
           lifecycle:
             preStop:

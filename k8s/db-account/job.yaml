@@ -1,7 +1,7 @@
 #================================================
 # k8s/db-account/job.yaml
-# 앱 전용 DB 계정을 만들고 petclinic DB 의 조회 · 추가 · 수정 · 삭제 권한만 준다
-#   테이블과 데이터는 건드리지 않는다
+# 1. petclinic DB 와 테이블을 만든다 (schema.yaml). 이미 있는 테이블과 데이터는 건드리지 않는다
+# 2. 앱 전용 DB 계정을 만들고 조회 · 추가 · 수정 · 삭제 권한만 준다
 #================================================
 
 apiVersion: batch/v1
@@ -42,7 +42,10 @@ spec:
           command: ["/bin/bash", "-euo", "pipefail", "-c"]
           args:
             - |
-              run() { mysql --host="$DB_HOST" --user="$1" --ssl-mode=REQUIRED --connect-timeout=10; }
+              run() { mysql --host="$DB_HOST" --user="$1" --ssl-mode=REQUIRED --connect-timeout=10 --default-character-set=utf8mb4; }
+
+              # RDS 를 새로 만들면 비어 있으므로 테이블부터 만든다
+              MYSQL_PWD="$ADMIN_PASSWORD" run "$ADMIN_USER" < /sql/schema.sql
 
               # VPC(10.0.0.0/16) 안에서만 접속할 수 있다. 이미 있으면 비밀번호만 맞춘다
               MYSQL_PWD="$ADMIN_PASSWORD" run "$ADMIN_USER" <<SQL
@@ -54,6 +57,10 @@ spec:
               # 새 계정으로 직접 접속해 확인한다
               MYSQL_PWD="$APP_PASSWORD" run "$APP_USER" <<< "SHOW GRANTS;"
               echo "OK: $APP_USER"
+          volumeMounts:
+            - name: schema
+              mountPath: /sql
+              readOnly: true
           resources:
             requests:
               cpu: 50m
@@ -65,3 +72,7 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+      volumes:
+        - name: schema
+          configMap:
+            name: db-schema

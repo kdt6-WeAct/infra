@@ -17,6 +17,13 @@ DB 접속 정보 Secret 이름. 시크릿(db.secretName)을 바꾸면 이름도 
 {{ include "app.name" . }}-db-{{ $key | sha256sum | trunc 8 }}
 {{- end -}}
 
+{{/*
+secretEnv 로 만드는 Secret 이름. 내용을 바꾸면 이름도 바뀌어서 파드가 롤링 업데이트된다
+*/}}
+{{- define "app.envSecret" -}}
+{{ include "app.name" . }}-env-{{ .Values.secretEnv | toJson | sha256sum | trunc 8 }}
+{{- end -}}
+
 {{- define "app.selector" -}}
 app.kubernetes.io/name: {{ include "app.name" . }}
 {{- end -}}

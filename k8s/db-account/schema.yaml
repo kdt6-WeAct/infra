@@ -1,0 +1,66 @@
+#================================================
+# k8s/db-account/schema.yaml
+# petclinic DB 와 테이블. Job 이 관리자 계정으로 실행한다. 이미 있으면 건드리지 않는다
+#   원본은 workload 레포의 was/schema.sql. 그쪽이 바뀌면 여기도 맞춘다
+#================================================
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-schema
+data:
+  schema.sql: |
+    CREATE DATABASE IF NOT EXISTS petclinic CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+    USE petclinic;
+
+    CREATE TABLE IF NOT EXISTS User (
+        uid      INT AUTO_INCREMENT PRIMARY KEY,
+        login_id VARCHAR(50)  COLLATE utf8mb4_bin NOT NULL UNIQUE,   -- 대소문자 구분
+        password VARCHAR(255) NOT NULL,                              -- sha256 해시
+        name     VARCHAR(50)  NOT NULL,
+        role     VARCHAR(20)  NOT NULL,                              -- desk / vet
+        branch   VARCHAR(50)  NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+    CREATE TABLE IF NOT EXISTS Session (
+        session_id VARCHAR(32) PRIMARY KEY,                          -- 쿠키로 주고받는 값
+        uid        INT NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (uid) REFERENCES User(uid),
+        INDEX idx_session_created (created_at)                       -- 만료 세션 조회·삭제
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+    CREATE TABLE IF NOT EXISTS Owner (
+        oid     INT AUTO_INCREMENT PRIMARY KEY,
+        oname   VARCHAR(50)  NOT NULL,
+        pnum    VARCHAR(20)  NOT NULL,
+        address VARCHAR(255),
+        branch  VARCHAR(50)  NOT NULL,                               -- 등록한 지점 (다른 지점에서는 안 보임)
+        INDEX idx_owner_branch_name (branch, oname)                  -- 지점별 보호자 이름 검색
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+    CREATE TABLE IF NOT EXISTS Pet (
+        pid    INT AUTO_INCREMENT PRIMARY KEY,
+        oid    INT NOT NULL,
+        pname  VARCHAR(50) NOT NULL,
+        gender VARCHAR(10),
+        age    INT,
+        weight DECIMAL(5,2),
+        type   VARCHAR(20) NOT NULL,
+        breed  VARCHAR(50),
+        notes  TEXT,
+        FOREIGN KEY (oid) REFERENCES Owner(oid)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+    CREATE TABLE IF NOT EXISTS Consultation (
+        cid       INT AUTO_INCREMENT PRIMARY KEY,
+        pid       INT NOT NULL,
+        vet_uid   INT NOT NULL,
+        date      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        purpose   VARCHAR(100) NOT NULL,
+        diagnosis TEXT,
+        status    VARCHAR(20) NOT NULL DEFAULT '대기',               -- 대기 / 진료중 / 종료
+        FOREIGN KEY (pid) REFERENCES Pet(pid),
+        FOREIGN KEY (vet_uid) REFERENCES User(uid),
+        INDEX idx_consult_vet_status (vet_uid, status)               -- 수의사별 대기·진료중 목록
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
