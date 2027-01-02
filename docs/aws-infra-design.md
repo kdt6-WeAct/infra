@@ -64,7 +64,7 @@ infra/
 ├── .github/
 │   ├── workflows/terraform-dev.yml    # feat → dev PR: fmt · validate · trivy
 │   ├── workflows/terraform-main.yml   # dev → main PR: 바뀐 루트 plan (gha-plan)
-│   ├── workflows/terraform-apply.yml  # main 병합: apply (gha-apply)
+│   ├── workflows/terraform-apply.yml  # main 병합 → 승인 → apply (gha-apply)
 │   └── scripts/changed-roots.sh       # 바뀐 루트만 골라냄 (global 제외)
 ├── rulesets/                          # dev · main 브랜치 보호 규칙 (JSON)
 ├── docs/                              # 이 문서와 구성도
@@ -206,7 +206,7 @@ web · was 가 같은 차트를 쓰고, 다른 값만 `k8s/apps/<앱>/values.yam
 | 0 | bootstrap (state 버킷) | WSL 로컬 | `bootstrap/` 에서 `aws login` → `terraform init` → `apply`. 출력 `state_bucket` 을 적어 둔다. 이 폴더는 Git 에 안 올라가고 state 도 로컬에만 있다 |
 | 1 | global (OIDC · CI 역할) | WSL 로컬 | `infra/aws/global/` 에서 `terraform init -backend-config="bucket=<state_bucket>"` → `apply`. 출력 `iamrole` 의 ARN 2개 |
 | 2 | GitHub 시크릿 | gh CLI 또는 저장소 설정 | `AWS_PLAN_ROLE_ARN`(gha-plan), `AWS_APPLY_ROLE_ARN`(gha-apply), `TF_STATE_BUCKET` |
-| 3 | shared · core · bootstrap-argocd | GitHub (CI) | dev → main PR → plan 결과가 PR 댓글로 달림 → 병합하면 apply 가 **shared → core → bootstrap-argocd** 순서로 하나씩 돈다 (EKS · RDS 생성에 20~30분) |
+| 3 | shared · core · bootstrap-argocd | GitHub (CI) | dev → main PR → plan 결과가 PR 댓글로 달림 → 병합하고 `aws-apply` 환경에서 승인하면 apply 가 **shared → core → bootstrap-argocd** 순서로 하나씩 돈다 (EKS · RDS 생성에 20~30분) |
 | 4 | 애드온 | Argo CD (자동) | bootstrap-argocd 가 끝나면 root 앱이 `k8s/argocd/` 를 wave 순서대로 동기화 |
 
 - 처음에는 클러스터가 없어서 main PR 의 bootstrap-argocd plan 은 "클러스터 없음"으로 건너뛴다. apply 에서는 core 가 먼저 끝난 뒤 돌기 때문에 PR 을 나눌 필요가 없다.
