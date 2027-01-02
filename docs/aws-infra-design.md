@@ -134,6 +134,7 @@ Terraform 폴더마다 같은 이름의 파일이 반복된다.
 | 비밀번호 | `manage_master_user_password = true` | 코드 · state 에 비밀번호 없음. Secrets Manager 에 자동 생성 · 교체 |
 | 네트워크 | db 서브넷, 공개 접근 끔, 보안 그룹은 EKS 클러스터 SG 에서 3306 만 허용 (egress 없음) | 앱 외에는 접근 불가 |
 | 파라미터 | utf8mb4, Asia/Seoul, `binlog_format=ROW`, slow query 1초 | 한글 · 시간대 / **Azure 로 복제(Data-in replication) 대비** / 성능 테스트 병목 확인 |
+| 복제용 파라미터 | `lower_case_table_names=1`, `gtid-mode=ON`, `enforce_gtid_consistency=ON` | Azure MySQL 과 테이블 이름 처리 방식을 맞추고 GTID 로 복제. 대소문자 설정은 RDS 를 만들 때만 정할 수 있어, 파라미터 그룹이 바뀌면 RDS 도 새로 만든다 |
 | 백업 | 7일 보관 | binlog 유지 조건 · 시점 복구 |
 | 기타 | 스토리지 암호화, IAM DB 인증, Performance Insights, error · slowquery 로그 CloudWatch 전송 | 보안 · 모니터링 |
 | 실습용 | `deletion_protection = false`, `skip_final_snapshot = true` | destroy 가 막히지 않게. 발표 전 운영 수준으로 바꿀지 결정 |

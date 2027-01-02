@@ -34,8 +34,9 @@ resource "aws_vpc_security_group_ingress_rule" "mysql" {
   referenced_security_group_id = each.value
 }
 
+# lower_case_table_names 는 기존 그룹에서 바꿀 수 없어 이름을 바꿔 새 그룹을 만든다
 resource "aws_db_parameter_group" "this" {
-  name   = "${local.namespace}-dbparam-${local.rds.name}"
+  name   = "${local.namespace}-dbparam-${local.rds.name}-gtid"
   family = local.rds.parameter_family
 
   dynamic "parameter" {
@@ -47,8 +48,23 @@ resource "aws_db_parameter_group" "this" {
     }
   }
 
+  dynamic "parameter" {
+    for_each = local.static_parameters
+
+    content {
+      name         = parameter.key
+      value        = parameter.value
+      apply_method = "pending-reboot"
+    }
+  }
+
   tags = {
-    Name = "${local.namespace}-dbparam-${local.rds.name}"
+    Name = "${local.namespace}-dbparam-${local.rds.name}-gtid"
+  }
+
+  # RDS 가 쓰고 있는 그룹은 지울 수 없어서 새 그룹을 먼저 만든다
+  lifecycle {
+    create_before_destroy = true
   }
 }
 
@@ -94,5 +110,10 @@ resource "aws_db_instance" "this" {
 
   tags = {
     Name = "${local.namespace}-rds-${local.rds.name}"
+  }
+
+  # 소문자 설정은 만들 때만 정해져서, 파라미터 그룹이 바뀌면 RDS 도 새로 만든다
+  lifecycle {
+    replace_triggered_by = [aws_db_parameter_group.this.id]
   }
 }
