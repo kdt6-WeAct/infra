@@ -1,0 +1,74 @@
+#================================================
+# k8s/monitoring/weact-rules.yaml
+# 우리 서비스(web · was)용 알림 규칙
+#   critical: 지금 바로 확인 / warning: 곧 확인
+#================================================
+
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: weact-rules
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  groups:
+    - name: weact
+      rules:
+        # 1. 요청을 받을 수 있는 파드가 하나도 없다 = 서비스 중단
+        - alert: WeactServiceDown
+          expr: kube_deployment_status_replicas_available{namespace="weact"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.deployment }} 서비스가 멈췄습니다"
+            description: "요청을 받을 수 있는 파드가 0개입니다. 진료 화면을 쓸 수 없는 상태일 수 있습니다."
+
+        # 2. 파드가 켜지지 못한다 (이미지를 못 받음 · 반복해서 꺼짐 · Secret 없음)
+        - alert: WeactPodStuck
+          expr: >-
+            max by (pod, reason) (
+              max_over_time(
+                kube_pod_container_status_waiting_reason{namespace="weact",reason=~"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError"}[5m]
+              )
+            ) == 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.pod }} 파드가 켜지지 못하고 있습니다"
+            description: "원인: {{ $labels.reason }}"
+
+        # 3. 자꾸 재시작한다
+        - alert: WeactPodRestarting
+          expr: sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace="weact"}[15m])) > 2
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.pod }} 파드가 자꾸 재시작합니다"
+            description: "최근 15분 동안 약 {{ $value | printf \"%.0f\" }}번 재시작했습니다. DB 연결과 메모리를 확인하세요."
+
+        # 4. 파드 수가 모자란 채로 5분이 지났다
+        - alert: WeactReplicasMissing
+          expr: >-
+            kube_deployment_status_replicas_available{namespace="weact"}
+            < kube_deployment_spec_replicas{namespace="weact"}
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.deployment }} 파드 수가 모자랍니다"
+            description: "지금 {{ $value }}개만 정상입니다. 노드나 AZ 장애인지 확인하세요."
+
+        # 5. 최대 개수까지 늘었는데도 10분째 그대로다
+        - alert: WeactHpaMaxedOut
+          expr: >-
+            kube_horizontalpodautoscaler_status_current_replicas{namespace="weact"}
+            >= kube_horizontalpodautoscaler_spec_max_replicas{namespace="weact"}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.horizontalpodautoscaler }} 파드가 최대 개수까지 늘었습니다"
+            description: "더 늘어날 수 없어 느려질 수 있습니다. 최대 개수나 DB 상태를 확인하세요."
