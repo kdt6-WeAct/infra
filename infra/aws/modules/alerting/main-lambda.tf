@@ -1,6 +1,6 @@
 #================================================
 # aws/modules/alerting/main-lambda.tf
-# 알람을 받아 Slack 으로 보내는 함수
+# 알람과 RDS 이벤트를 받아 Slack 으로 보내는 함수
 #================================================
 
 resource "aws_iam_role" "slack" {
@@ -51,7 +51,7 @@ resource "aws_cloudwatch_log_group" "slack" {
 
 resource "aws_lambda_function" "slack" {
   function_name = local.function_name
-  description   = "CloudWatch alarm to Slack"
+  description   = "CloudWatch alarms and RDS events to Slack"
   role          = aws_iam_role.slack.arn
 
   filename         = data.archive_file.slack.output_path
