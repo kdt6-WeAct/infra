@@ -24,6 +24,8 @@ spec:
     spec:
       # Service 이름으로 만든 환경 변수(WEB_PORT=tcp://...)가 앱의 WEB_PORT · WAS_PORT 를 덮지 않게 한다
       enableServiceLinks: false
+      # 앱이 쿠버네티스 API 를 쓰지 않으므로 접속 토큰을 넣지 않는다 (파드가 뚫려도 가져갈 토큰이 없다)
+      automountServiceAccountToken: false
       terminationGracePeriodSeconds: {{ .Values.shutdown.terminationGracePeriodSeconds }}
       # 노드 · AZ 하나가 죽어도 파드가 남게 나눈다
       #   노드: 반드시 나눈다. 노드가 모자라면 Auto Mode 가 새로 만든다 (minDomains: 노드 2개 이상)
