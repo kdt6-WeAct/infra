@@ -1,6 +1,6 @@
 #================================================
 # k8s/apps/web/values.yaml
-# web: 사용자 화면. ALB(Ingress)로 외부에 열린다
+# web: 사용자 화면. ALB 로 외부에 열린다 (Ingress → Gateway API 로 옮기는 중)
 #================================================
 
 image:
@@ -22,3 +22,7 @@ ingress:
   host: we-act.cloud
   # 팀 계정에서 발급한 ACM 인증서 ARN을 나중에 입력한다.
   certificateArn: ""
+
+# 새 입구. 확인이 끝나면 위의 ingress 를 끈다
+route:
+  enabled: true

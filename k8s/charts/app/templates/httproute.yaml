@@ -1,0 +1,45 @@
+{{- if .Values.route.enabled }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "app.name" . }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+spec:
+  # group · kind · weight 는 기본값이지만, 빼면 Argo CD 가 계속 다르다고 표시할 수 있어 적는다
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: {{ .Values.route.gateway.name }}
+      namespace: {{ .Values.route.gateway.namespace }}
+      sectionName: {{ .Values.route.gateway.listener }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: {{ .Values.route.path }}
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: {{ include "app.name" . }}
+          port: {{ .Values.service.port }}
+          weight: 1
+---
+# ALB 가 이 서비스에 요청을 보내는 방식
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: {{ include "app.name" . }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+spec:
+  targetReference:
+    group: ""
+    kind: Service
+    name: {{ include "app.name" . }}
+  defaultConfiguration:
+    # 노드를 거치지 않고 파드 IP 로 바로 보낸다 (기본값은 instance)
+    targetType: ip
+    healthCheckConfig:
+      healthCheckPath: {{ .Values.healthCheck.path | quote }}
+{{- end }}
