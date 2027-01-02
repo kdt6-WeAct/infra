@@ -14,16 +14,18 @@ locals {
   # Secrets Manager 는 이름 뒤에 임의의 6글자를 붙인다
   slack_secret_arn = "arn:aws:secretsmanager:${local.region}:${local.account_id}:secret:${var.slack_secret_name}-??????"
 
-  # RDS 알람. 5분(300초)마다 보고, periods 번 연속이면 울린다
+  # RDS 알람. period 초마다 보고, periods 번 연속이면 울린다
   #   missing: 값이 안 들어올 때. DB 가 꺼지면 값이 끊기므로 no-data 만 breaching(장애)으로 본다
   rds_alarms = {
+    # 5분 간격이면 8분 멈췄다 돌아온 것을 놓친다 (2027-01-02 DB 교체 때 확인). 1분 간격으로 본다
     no-data = {
       description = "DB 에서 지표가 들어오지 않습니다. DB 가 멈췄는지 확인하세요."
       metric      = "CPUUtilization"
       statistic   = "SampleCount"
       operator    = "LessThanThreshold"
       threshold   = 1
-      periods     = 2
+      period      = 60
+      periods     = 3
       missing     = "breaching"
     }
 
@@ -33,6 +35,7 @@ locals {
       statistic   = "Average"
       operator    = "GreaterThanThreshold"
       threshold   = 80
+      period      = 300
       periods     = 2
       missing     = "missing"
     }
@@ -44,6 +47,7 @@ locals {
       statistic   = "Minimum"
       operator    = "LessThanThreshold"
       threshold   = 3 * 1024 * 1024 * 1024
+      period      = 300
       periods     = 1
       missing     = "missing"
     }
@@ -55,8 +59,19 @@ locals {
       statistic   = "Maximum"
       operator    = "GreaterThanThreshold"
       threshold   = 100
+      period      = 300
       periods     = 1
       missing     = "missing"
     }
   }
+
+  # Slack 으로 보낼 RDS 이벤트 종류
+  rds_event_categories = [
+    "availability", # 꺼짐 · 다시 켜짐
+    "creation",
+    "deletion",
+    "failover", # 대기 DB 로 전환
+    "failure",
+    "low storage",
+  ]
 }
